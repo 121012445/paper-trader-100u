@@ -1,47 +1,69 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Focused probe: can the runner get real Binance futures data through fapi1, or spot via vision?"""
-import urllib.error
+"""Probe Gate/MEXC futures API shapes so the bot can be rewritten against a reachable source."""
+import json
 import urllib.request
 
-
-def get(name, url, limit=200):
-    req = urllib.request.Request(url, headers={"User-Agent": "probe/2.0", "Accept": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            body = r.read(limit).decode("utf-8", "replace").replace("\n", " ")
-            print("%-30s OK   HTTP %s  %s" % (name, r.status, body[:limit]))
-    except urllib.error.HTTPError as e:
-        body = ""
-        try:
-            body = e.read(200).decode("utf-8", "replace").replace("\n", " ")
-        except Exception:
-            pass
-        print("%-30s FAIL HTTP %s  %s" % (name, e.code, body[:160]))
-    except Exception as e:
-        print("%-30s FAIL %s" % (name, e))
+UA = {"User-Agent": "probe/3.0", "Accept": "application/json"}
 
 
-TARGETS = [
-    ("fapi1 ping", "https://fapi1.binance.com/fapi/v1/ping"),
-    ("fapi1 time", "https://fapi1.binance.com/fapi/v1/time"),
-    ("fapi1 ticker BTCUSDT", "https://fapi1.binance.com/fapi/v1/ticker/24hr?symbol=BTCUSDT"),
-    ("fapi1 klines BTC 15m", "https://fapi1.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=15m&limit=3"),
-    ("fapi1 premiumIndex BTC", "https://fapi1.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT"),
-    ("fapi1 ticker MAGMAUSDT", "https://fapi1.binance.com/fapi/v1/ticker/24hr?symbol=MAGMAUSDT"),
-    ("fapi1 klines MAGMA 15m", "https://fapi1.binance.com/fapi/v1/klines?symbol=MAGMAUSDT&interval=15m&limit=3"),
-    ("vision klines BTC 15m", "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=3"),
-    ("vision ticker MAGMA", "https://data-api.binance.vision/api/v3/ticker/24hr?symbol=MAGMAUSDT"),
-    ("vision klines MAGMA 15m", "https://data-api.binance.vision/api/v3/klines?symbol=MAGMAUSDT&interval=15m&limit=3"),
-    ("okx swap MAGMA", "https://www.okx.com/api/v5/market/ticker?instId=MAGMA-USDT-SWAP"),
-    ("gate futures MAGMA", "https://api.gateio.ws/api/v4/futures/usdt/tickers?contract=MAGMA_USDT"),
-    ("mexc futures MAGMA", "https://contract.mexc.com/api/v1/contract/ticker?symbol=MAGMA_USDT"),
-]
+def get(url):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read().decode("utf-8", "replace")
 
 
 def main():
-    for name, url in TARGETS:
-        get(name, url)
+    print("=== gate tickers count")
+    t = json.loads(get("https://api.gateio.ws/api/v4/futures/usdt/tickers"))
+    print("count", len(t))
+    print("keys", sorted(t[0].keys()))
+    for x in t:
+        if x.get("contract") == "MAGMA_USDT":
+            print("MAGMA ticker", json.dumps(x)[:600])
+    top = sorted(t, key=lambda x: float(x.get("volume_24h_usd") or x.get("volume_24h_quote") or x.get("volume_24h_settle") or 0), reverse=True)[:5]
+    for x in top:
+        print("top:", x.get("contract"), x.get("volume_24h_usd"), x.get("volume_24h_quote"), x.get("volume_24h_settle"), x.get("last"))
+
+    print("=== gate candles MAGMA_USDT 15m")
+    c = json.loads(get("https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=MAGMA_USDT&interval=15m&limit=3"))
+    print(json.dumps(c)[:600])
+
+    print("=== gate contract MAGMA_USDT")
+    ct = json.loads(get("https://api.gateio.ws/api/v4/futures/usdt/contracts/MAGMA_USDT"))
+    keep = {k: ct.get(k) for k in ["name", "quanto_multiplier", "order_price_round", "mark_price_round", "funding_rate",
+                                    "funding_interval", "funding_next_apply", "last_price", "index_price", "leverage_max",
+                                    "in_delisting", "status", "order_size_min", "order_size_max"]}
+    print(json.dumps(keep)[:900])
+
+    print("=== gate contracts count + sample")
+    allc = json.loads(get("https://api.gateio.ws/api/v4/futures/usdt/contracts"))
+    print("count", len(allc), "sample keys", sorted(allc[0].keys())[:40])
+
+    print("=== mexc contract detail MAGMA_USDT")
+    try:
+        m = json.loads(get("https://contract.mexc.com/api/v1/contract/detail?symbol=MAGMA_USDT"))
+        d = m.get("data") or {}
+        print(json.dumps({k: d.get(k) for k in ["symbol", "contractSize", "priceScale", "volScale", "amountScale", "maxLeverage", "minVol", "fundingRate"]})[:500])
+    except Exception as e:
+        print("mexc detail err", e)
+    print("=== mexc klines MAGMA_USDT 15m")
+    try:
+        k = json.loads(get("https://contract.mexc.com/api/v1/contract/kline/MAGMA_USDT?interval=Min15&start=1&end=9999999999"))
+        d = k.get("data") or {}
+        print("keys", list(d.keys()), "len", len(d.get("close", [])), "tail", [d[x][-2:] for x in ("time", "open", "high", "low", "close") if x in d])
+    except Exception as e:
+        print("mexc kline err", e)
+    print("=== hyperliquid MAGMA listed?")
+    try:
+        req = urllib.request.Request("https://api.hyperliquid.xyz/info", data=json.dumps({"type": "meta"}).encode(),
+                                     headers={"Content-Type": "application/json", "User-Agent": "probe/3.0"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            meta = json.loads(r.read().decode())
+        names = [u["name"] for u in meta.get("universe", [])]
+        print("hyperliquid n=", len(names), "MAGMA?", [n for n in names if "MAGMA" in n.upper()])
+    except Exception as e:
+        print("hyperliquid err", e)
 
 
 if __name__ == "__main__":
