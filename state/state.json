@@ -1,5 +1,5 @@
 {
- "balance": 100.21957295642501,
+ "balance": 95.35451035802502,
  "bars_processed": 112,
  "deadline": 1798747970025,
  "equity_curve": [
@@ -134,9 +134,17 @@
   [
    1798668442532,
    98.480573
+  ],
+  [
+   1798668625898,
+   97.880573
+  ],
+  [
+   1798668810814,
+   95.35451
   ]
  ],
- "fees_total": 0.6365037435750001,
+ "fees_total": 0.8335351419750001,
  "finished": false,
  "funding_total": 0.0,
  "last_bar": {
@@ -172,162 +180,29 @@
   "NEAR_USDT": 2.526,
   "SKHYNIX_USDT": 824.63,
   "SNDK_USDT": 85.82,
-  "SOL_USDT": 59.41,
+  "SOL_USDT": 59.85,
   "SOXL_USDT": 35.21,
-  "SUI_USDT": 0.5441,
-  "TAO_USDT": 153.6,
+  "SUI_USDT": 0.5506,
+  "TAO_USDT": 155.7,
   "UNI_USDT": 4.861,
   "WLD_USDT": 0.2472,
   "XRP_USDT": 0.747,
   "ZEC_USDT": 966.07
  },
- "max_dd_pct": 2.252414681410322,
+ "max_dd_pct": 5.355210099584436,
  "peak_equity": 100.74987800000002,
- "positions": [
-  {
-   "bars": 0,
-   "be": false,
-   "contracts": 1,
-   "entry": 59.09,
-   "entry_fee": 0.0443175,
-   "fee_rate": 0.00075,
-   "funding": 0.0,
-   "last": 59.41,
-   "margin": 11.818000000000001,
-   "notional": 59.09,
-   "opened_at": 1798667100000,
-   "qty": 1.0,
-   "r_unit": 0.45202757015196243,
-   "side": "SHORT",
-   "stop": 59.54,
-   "symbol": "SOL_USDT",
-   "tp": 58.19
-  },
-  {
-   "bars": 0,
-   "be": false,
-   "contracts": 65,
-   "entry": 152.3,
-   "entry_fee": 0.07424625,
-   "fee_rate": 0.00075,
-   "funding": 0.0,
-   "last": 153.6,
-   "margin": 19.799,
-   "notional": 98.995,
-   "opened_at": 1798667100000,
-   "qty": 0.65,
-   "r_unit": 3.0437013860089213,
-   "side": "SHORT",
-   "stop": 155.3,
-   "symbol": "TAO_USDT",
-   "tp": 146.20000000000002
-  },
-  {
-   "bars": 0,
-   "be": false,
-   "contracts": 185,
-   "entry": 0.5403,
-   "entry_fee": 0.07496662500000001,
-   "fee_rate": 0.00075,
-   "funding": 0.0,
-   "last": 0.5441,
-   "margin": 19.9911,
-   "notional": 99.9555,
-   "opened_at": 1798667100000,
-   "qty": 185.0,
-   "r_unit": 0.005526857177088623,
-   "side": "SHORT",
-   "stop": 0.5458000000000001,
-   "symbol": "SUI_USDT",
-   "tp": 0.5292
-  }
- ],
- "price_hist": {
-  "SOL_USDT": [
-   [
-    1798668533057,
-    59.38
-   ],
-   [
-    1798668544479,
-    59.4
-   ],
-   [
-    1798668555883,
-    59.39
-   ],
-   [
-    1798668567295,
-    59.39
-   ],
-   [
-    1798668578688,
-    59.41
-   ],
-   [
-    1798668590069,
-    59.41
-   ]
-  ],
-  "SUI_USDT": [
-   [
-    1798668533057,
-    0.5431
-   ],
-   [
-    1798668544479,
-    0.5436
-   ],
-   [
-    1798668555883,
-    0.5437
-   ],
-   [
-    1798668567295,
-    0.5437
-   ],
-   [
-    1798668578688,
-    0.5438
-   ],
-   [
-    1798668590069,
-    0.5441
-   ]
-  ],
-  "TAO_USDT": [
-   [
-    1798668533057,
-    153.6
-   ],
-   [
-    1798668544479,
-    153.9
-   ],
-   [
-    1798668555883,
-    153.9
-   ],
-   [
-    1798668567295,
-    153.7
-   ],
-   [
-    1798668578688,
-    153.5
-   ],
-   [
-    1798668590069,
-    153.6
-   ]
-  ]
- },
+ "positions": [],
+ "price_hist": {},
  "risk": {
   "consecutive_losses": 0,
   "day": "2026-12-30",
   "day_halted": false,
   "day_start_equity": 99.84287800000003,
-  "halt_reason": ""
+  "events": [
+   "2026-12-30 22:11 UTC 连续亏损 3 笔，暂停开新仓 1.0 小时"
+  ],
+  "halt_reason": "",
+  "pause_until": 1798672280351
  },
  "source": "Gate.io USDT 永续公共行情 (币安 API 对 GitHub 服务器 451 封锁)",
  "started_at": 1798661570025,
@@ -379,6 +254,54 @@
    "reason": "TP",
    "side": "LONG",
    "symbol": "UNI_USDT"
+  },
+  {
+   "bars": 0,
+   "closed_utc": "2026-12-30 22:11",
+   "entry": 59.09,
+   "exit": 59.86197,
+   "fees": 0.089214,
+   "funding": 0.0,
+   "gross": -0.77197,
+   "net": -0.861184,
+   "opened_utc": "2026-12-30 21:45",
+   "qty": 1.0,
+   "r_multiple": -1.7078,
+   "reason": "SL",
+   "side": "SHORT",
+   "symbol": "SOL_USDT"
+  },
+  {
+   "bars": 0,
+   "closed_utc": "2026-12-30 22:11",
+   "entry": 0.5403,
+   "exit": 0.55071012,
+   "fees": 0.151378,
+   "funding": 0.0,
+   "gross": -1.925872,
+   "net": -2.07725,
+   "opened_utc": "2026-12-30 21:45",
+   "qty": 185.0,
+   "r_multiple": -1.8836,
+   "reason": "SL",
+   "side": "SHORT",
+   "symbol": "SUI_USDT"
+  },
+  {
+   "bars": 0,
+   "closed_utc": "2026-12-30 22:11",
+   "entry": 152.3,
+   "exit": 155.33106,
+   "fees": 0.14997,
+   "funding": 0.0,
+   "gross": -1.970189,
+   "net": -2.120159,
+   "opened_utc": "2026-12-30 21:45",
+   "qty": 0.65,
+   "r_multiple": -0.9958,
+   "reason": "SL",
+   "side": "SHORT",
+   "symbol": "TAO_USDT"
   }
  ]
 }
