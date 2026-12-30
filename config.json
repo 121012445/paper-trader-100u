@@ -1,4 +1,5 @@
 {
+  "note": "100U paper run, v1",
   "starting_equity": 100.0,
   "leverage": 5,
   "risk_per_trade_pct": 2.0,

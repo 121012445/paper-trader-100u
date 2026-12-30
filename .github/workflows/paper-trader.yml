@@ -1,6 +1,9 @@
 name: paper-trader
 
 on:
+  push:
+    paths:
+      - "config.json"
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
