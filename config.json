@@ -1,5 +1,5 @@
 {
-  "note": "100U paper run, v2: Gate.io futures feed",
+  "note": "100U paper run, v3: crypto-only universe, real taker fee",
   "starting_equity": 100.0,
   "leverage": 5,
   "risk_per_trade_pct": 2.0,

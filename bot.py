@@ -240,14 +240,15 @@ def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, spec):
     if tick > 0:
         stop = round(stop / tick) * tick
         tp = round(tp / tick) * tick
-    entry_fee = notional * cfg["fee_rate"]
+    fee_rate = spec.get("taker_fee") or cfg["fee_rate"]
+    entry_fee = notional * fee_rate
     state["balance"] -= entry_fee
     state["fees_total"] += entry_fee
     pos = {
         "symbol": sym, "side": side, "qty": qty, "contracts": contracts, "entry": entry,
         "stop": stop, "tp": tp, "r_unit": stop_dist, "margin": notional / cfg["leverage"],
         "notional": notional, "opened_at": bar_t, "bars": 0, "be": False, "funding": 0.0,
-        "entry_fee": entry_fee, "last": close_px,
+        "entry_fee": entry_fee, "fee_rate": fee_rate, "last": close_px,
     }
     state["positions"].append(pos)
     return pos
@@ -261,7 +262,7 @@ def close_position(state, cfg, pos, px, reason, close_ms):
     else:
         exit_px = px * (1.0 + slip)
         gross = (pos["entry"] - exit_px) * pos["qty"]
-    exit_fee = pos["qty"] * exit_px * cfg["fee_rate"]
+    exit_fee = pos["qty"] * exit_px * (pos.get("fee_rate") or cfg["fee_rate"])
     fees = pos["entry_fee"] + exit_fee
     net = gross - fees - pos["funding"]
     state["balance"] += gross - exit_fee - pos["funding"]
@@ -438,6 +439,7 @@ def contract_spec(ci):
         "min_size": float(ci.get("order_size_min") or 1),
         "max_size": float(ci.get("order_size_max") or 1e12),
         "leverage_max": float(ci.get("leverage_max") or 10),
+        "taker_fee": float(ci.get("taker_fee_rate") or 0.0) or 0.0,
     }
 
 
@@ -475,6 +477,8 @@ def pick_universe(tickers, contracts, cfg):
         if not ci:
             continue
         if ci.get("in_delisting") or ci.get("status") not in (None, "trading") or ci.get("is_pre_market"):
+            continue
+        if ci.get("contract_type"):  # "stocks" etc. — crypto perps carry an empty contract_type
             continue
         qv = float(t.get("volume_24h_quote") or t.get("volume_24h_settle") or 0)
         if qv < cfg["min_quote_volume_usdt"] and c not in cfg["always_include"]:
@@ -571,7 +575,7 @@ def write_report(state, cfg):
     L.append("| Profit factor | %s |" % f2(pf))
     L.append("| 期望值/笔 | %s USDT |" % f2((realized / len(trades)) if trades else 0.0))
     L.append("")
-    L.append("> 成本: 手续费 %.2f%%/边 (Gate 永续 taker 档), 滑点 %.2f%%/边, 资金费按合约当前费率在其结算时点 (4h/8h) 计入。" % (
+    L.append("> 成本: 手续费按合约实际 taker 费率 (约 0.075%%/边, 取不到时用 %.2f%%), 滑点 %.2f%%/边, 资金费按合约当前费率在其结算时点 (4h/8h) 计入。" % (
         cfg["fee_rate"] * 100.0, cfg["slippage_rate"] * 100.0))
     L.append("> 同一根K线同时触及止损和止盈时按先止损处理 (保守)。这不是投资建议。")
     with open(REPORT_PATH, "w", encoding="utf-8") as f:
