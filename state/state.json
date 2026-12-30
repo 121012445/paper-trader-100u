@@ -1,0 +1,62 @@
+{
+ "balance": 100.0,
+ "bars_processed": 0,
+ "deadline": 1798747970025,
+ "equity_curve": [
+  [
+   1798661570025,
+   100.0
+  ]
+ ],
+ "fees_total": 0.0,
+ "finished": false,
+ "funding_total": 0.0,
+ "last_bar": {
+  "ANT_USDT": 1798659900000,
+  "BTC_USDT": 1798659900000,
+  "DOGE_USDT": 1798659900000,
+  "ETH_USDT": 1798659900000,
+  "HOME_USDT": 1798659900000,
+  "HYPE_USDT": 1798659900000,
+  "MAGMA_USDT": 1798659900000,
+  "MU_USDT": 1798659900000,
+  "NEAR_USDT": 1798659900000,
+  "SKHYNIX_USDT": 1798659900000,
+  "SNDK_USDT": 1798659900000,
+  "SOL_USDT": 1798659900000,
+  "SOXL_USDT": 1798659900000,
+  "SUI_USDT": 1798659900000,
+  "TAO_USDT": 1798659900000,
+  "UNI_USDT": 1798659900000,
+  "WLD_USDT": 1798659900000,
+  "XRP_USDT": 1798659900000,
+  "ZEC_USDT": 1798659900000
+ },
+ "mark": {
+  "ANT_USDT": 152.14,
+  "BTC_USDT": 48390.9,
+  "DOGE_USDT": 0.04579,
+  "ETH_USDT": 1560.12,
+  "HOME_USDT": 0.013969,
+  "HYPE_USDT": 64.877,
+  "MAGMA_USDT": 4.11111,
+  "MU_USDT": 699.67,
+  "NEAR_USDT": 2.5356,
+  "SKHYNIX_USDT": 824.63,
+  "SNDK_USDT": 85.82,
+  "SOL_USDT": 58.8,
+  "SOXL_USDT": 35.21,
+  "SUI_USDT": 0.5387,
+  "TAO_USDT": 152.3,
+  "UNI_USDT": 4.741,
+  "WLD_USDT": 0.2456,
+  "XRP_USDT": 0.7446,
+  "ZEC_USDT": 951.71
+ },
+ "max_dd_pct": 0.0,
+ "peak_equity": 100.0,
+ "positions": [],
+ "source": "Gate.io USDT 永续公共行情 (币安 API 对 GitHub 服务器 451 封锁)",
+ "started_at": 1798661570025,
+ "trades": []
+}
