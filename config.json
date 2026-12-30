@@ -1,5 +1,5 @@
 {
-  "note": "100U paper run, v3: crypto-only universe, real taker fee",
+  "note": "100U paper run, v4: 15m entries + 10s risk loop",
   "starting_equity": 100.0,
   "leverage": 5,
   "risk_per_trade_pct": 2.0,
@@ -22,5 +22,14 @@
   "breakeven_at_r": 1.0,
   "rsi_long_range": [45, 75],
   "rsi_short_range": [25, 55],
-  "min_quote_volume_usdt": 50000000
+  "min_quote_volume_usdt": 50000000,
+  "emergency_drop_pct": 2.0,
+  "emergency_window_sec": 60,
+  "emergency_slippage_rate": 0.005,
+  "max_consecutive_losses": 3,
+  "pause_hours": 1,
+  "daily_loss_limit_usdt": 5.0,
+  "fast_poll_seconds": 10,
+  "bar_tick_seconds": 180,
+  "commit_seconds": 120
 }

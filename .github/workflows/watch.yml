@@ -1,38 +1,36 @@
-name: paper-trader
+name: paper-watch
 
 on:
   push:
     paths:
+      - "watch.py"
+      - "bot.py"
       - "config.json"
-  schedule:
-    - cron: "*/5 * * * *"
+      - ".github/workflows/watch.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: paper-trader
+  group: paper-watch
   cancel-in-progress: false
 
 jobs:
-  tick:
+  w1:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
-    steps:
+    timeout-minutes: 350
+    steps: &watch_steps
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
       - name: Offline selftest
         run: python bot.py --selftest
-
-      - name: Trading tick (paper, public market data)
-        run: python bot.py
-
+      - name: Watch loop (10s risk checks, 15m entries)
+        run: python watch.py --max-hours 5.6
       - name: Commit state and report
+        if: always()
         run: |
           git config user.name "paper-trader-bot"
           git config user.email "paper-trader-bot@users.noreply.github.com"
@@ -42,5 +40,33 @@ jobs:
           else
             git commit -m "state: $(date -u +%Y-%m-%dT%H:%MZ)"
             git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}" || true
           fi
+
+  w2:
+    needs: w1
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps: *watch_steps
+
+  w3:
+    needs: w2
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps: *watch_steps
+
+  w4:
+    needs: w3
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps: *watch_steps
+
+  w5:
+    needs: w4
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps: *watch_steps

@@ -150,6 +150,9 @@ def new_state(cfg, t):
         "max_dd_pct": 0.0,
         "bars_processed": 0,
         "source": DATA_SOURCE,
+        "risk": {"consecutive_losses": 0, "pause_until": 0, "day": "", "day_start_equity": float(cfg["starting_equity"]),
+                 "day_halted": False, "halt_reason": "", "events": []},
+        "price_hist": {},
     }
 
 
@@ -205,6 +208,11 @@ def signal_at(arrays, i, cfg):
 
 
 def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, spec):
+    rk = state.get("risk") or {}
+    if rk.get("day_halted"):
+        return None
+    if int(rk.get("pause_until") or 0) > bar_t + TF_MS:
+        return None
     equity = account_equity(state)
     if equity <= 0:
         return None
@@ -254,8 +262,9 @@ def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, spec):
     return pos
 
 
-def close_position(state, cfg, pos, px, reason, close_ms):
-    slip = cfg["slippage_rate"]
+def close_position(state, cfg, pos, px, reason, close_ms, slip=None):
+    if slip is None:
+        slip = cfg["slippage_rate"]
     if pos["side"] == "LONG":
         exit_px = px * (1.0 - slip)
         gross = (exit_px - pos["entry"]) * pos["qty"]
@@ -278,8 +287,45 @@ def close_position(state, cfg, pos, px, reason, close_ms):
     }
     state["trades"].append(trade)
     state["positions"].remove(pos)
+    risk = state.setdefault("risk", {})
+    if net <= 0:
+        risk["consecutive_losses"] = int(risk.get("consecutive_losses") or 0) + 1
+    else:
+        risk["consecutive_losses"] = 0
+    max_losses = int(cfg.get("max_consecutive_losses", 3))
+    if int(risk.get("consecutive_losses") or 0) >= max_losses:
+        pause_h = float(cfg.get("pause_hours", 1))
+        risk["pause_until"] = close_ms + int(pause_h * 3600 * 1000)
+        risk["consecutive_losses"] = 0
+        add_event(state, "连续亏损 %d 笔，暂停开新仓 %.1f 小时" % (max_losses, pause_h), close_ms)
+    if reason == "EMERG":
+        add_event(state, "%s %s 触发1分钟急跌紧急平仓" % (pos["symbol"], pos["side"]), close_ms)
     append_trade_csv(trade)
     return trade
+
+
+def add_event(state, text, ts):
+    ev = state.setdefault("risk", {}).setdefault("events", [])
+    ev.append("%s UTC %s" % (utc(ts), text))
+    del ev[:-30]
+
+
+def update_day_risk(state, cfg, now):
+    risk = state.setdefault("risk", {})
+    day = datetime.fromtimestamp(now / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
+    eq = account_equity(state)
+    if risk.get("day") != day:
+        risk["day"] = day
+        risk["day_start_equity"] = eq
+        risk["day_halted"] = False
+        risk["halt_reason"] = ""
+    dse = float(risk.get("day_start_equity") or eq)
+    limit = float(cfg.get("daily_loss_limit_usdt", 5.0))
+    if (not risk.get("day_halted")) and eq <= dse - limit:
+        risk["day_halted"] = True
+        risk["halt_reason"] = "当日亏损 %.2f USDT 达到上限 %.2f，停止开新仓" % (dse - eq, limit)
+        add_event(state, risk["halt_reason"], now)
+    return risk
 
 
 def append_trade_csv(trade):
@@ -538,6 +584,25 @@ def write_report(state, cfg):
     L.append("| 最大回撤 | %s%% |" % f2(state.get("max_dd_pct", 0.0)))
     L.append("| 已处理K线 | %d |" % state.get("bars_processed", 0))
     L.append("")
+    risk = state.get("risk") or {}
+    dse = float(risk.get("day_start_equity") or start)
+    L.append("## 风控状态 (秒级监控)")
+    L.append("")
+    L.append("| 项目 | 状态 |")
+    L.append("|---|---|")
+    L.append("| 连续亏损计数 | %d / %d |" % (int(risk.get("consecutive_losses") or 0), int(cfg.get("max_consecutive_losses", 3))))
+    L.append("| 暂停开新仓至 | %s |" % (utc(risk["pause_until"]) if int(risk.get("pause_until") or 0) > state["started_at"] else "无"))
+    L.append("| 当日(UTC %s)起始权益 | %s USDT |" % (risk.get("day") or "-", f2(dse)))
+    L.append("| 当日已亏损 | %s USDT (上限 %s) |" % (f2(max(0.0, dse - eq)), f2(cfg.get("daily_loss_limit_usdt", 5.0))))
+    L.append("| 当日停开仓 | %s |" % ("是: " + risk.get("halt_reason", "") if risk.get("day_halted") else "否"))
+    L.append("| 1分钟逆向波动急跌平仓 | 阈值 %s%%, 紧急滑点 %s%% |" % (f2(cfg.get("emergency_drop_pct", 2.0), 1), f2(float(cfg.get("emergency_slippage_rate", 0.005)) * 100.0, 2)))
+    L.append("")
+    ev = risk.get("events") or []
+    if ev:
+        L.append("最近风控事件:")
+        for e in ev[-10:]:
+            L.append("- %s" % e)
+        L.append("")
     L.append("## 当前持仓")
     L.append("")
     if state["positions"]:
@@ -584,23 +649,15 @@ def write_report(state, cfg):
 
 # --------------------------------------------------------------------------- main tick
 
-def run():
-    cfg = load_config()
-    now = now_ms()
-    state = load_state()
-    if state is not None and state.get("finished"):
+def tick(state, cfg, now):
+    """One market pass: process closed 15m bars for the universe, finalize at deadline, persist."""
+    if state.get("finished"):
         write_report(state, cfg)
-        print("run finished at %s; nothing to do" % utc(state["deadline"]))
-        return
-
+        return state
     tickers = fetch_tickers()
     contracts = fetch_contracts()
     universe = pick_universe(tickers, contracts, cfg)
     print("universe(%d): %s" % (len(universe), ", ".join(universe)))
-
-    if state is None:
-        state = new_state(cfg, now)
-        print("new 100U run started %s UTC, deadline %s UTC" % (utc(now), utc(state["deadline"])))
 
     interval = "%dm" % cfg["timeframe_minutes"]
     syms = list(universe)
@@ -626,6 +683,8 @@ def run():
         state["finished"] = True
         print("deadline reached: all positions closed, run finished")
 
+    update_day_risk(state, cfg, now)
+
     eq = account_equity(state)
     peak = max(state.get("peak_equity", eq), eq)
     state["peak_equity"] = peak
@@ -640,6 +699,21 @@ def run():
     save_state(state)
     write_report(state, cfg)
     print("tick %s UTC: equity=%.4f trades=%d open=%d" % (utc(now), eq, len(state["trades"]), len(state["positions"])))
+    return state
+
+
+def run():
+    cfg = load_config()
+    now = now_ms()
+    state = load_state()
+    if state is None:
+        state = new_state(cfg, now)
+        print("new 100U run started %s UTC, deadline %s UTC" % (utc(now), utc(state["deadline"])))
+    if state.get("finished"):
+        write_report(state, cfg)
+        print("run finished at %s; nothing to do" % utc(state["deadline"]))
+        return
+    tick(state, cfg, now)
 
 
 if __name__ == "__main__":
