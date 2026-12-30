@@ -1,5 +1,5 @@
 {
-  "note": "100U paper run, v1",
+  "note": "100U paper run, v2: Gate.io futures feed",
   "starting_equity": 100.0,
   "leverage": 5,
   "risk_per_trade_pct": 2.0,
@@ -9,7 +9,7 @@
   "fee_rate": 0.0005,
   "slippage_rate": 0.0002,
   "universe_top_n": 25,
-  "always_include": ["MAGMAUSDT"],
+  "always_include": ["MAGMA_USDT"],
   "timeframe_minutes": 15,
   "run_hours": 24,
   "ema_fast": 20,

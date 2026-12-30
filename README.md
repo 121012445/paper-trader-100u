@@ -1,6 +1,7 @@
 # Paper Trader 100U
 
-100 USDT 模拟盘,用**币安 U 本位永续的真实公共行情**自动交易 24 小时,不接账户、不下真单。
+100 USDT 模拟盘,用**真实永续行情**自动交易 24 小时,不接账户、不下真单。
+行情源:Gate.io USDT 永续(币安 API 对 GitHub 服务器返回 451 封锁,同一币种 MAGMA_USDT)。
 由 GitHub Actions 每 5 分钟跑一次,结果写入 `report.md`、`state/trades.csv`、`state/equity.csv`。
 
 ## 规则

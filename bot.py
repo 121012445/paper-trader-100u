@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-100U paper trader on Binance USD-M perpetual public market data.
+100U paper trader on Gate.io USDT perpetual public market data.
 
+Binance's API answers HTTP 451 to GitHub-hosted runners (US region), so the
+market feed is Gate.io USDT perpetuals (same coin, e.g. MAGMA_USDT).
 No API key, no account, no real orders: every fill is simulated on real
 closed 15m candles, with taker fees, slippage and funding included.
 
@@ -30,11 +32,14 @@ TRADES_PATH = os.path.join(STATE_DIR, "trades.csv")
 EQUITY_PATH = os.path.join(STATE_DIR, "equity.csv")
 REPORT_PATH = os.path.join(ROOT, "report.md")
 
-API_BASES = ["https://fapi.binance.com", "https://fapi1.binance.com", "https://fapi2.binance.com"]
-FUNDING_MS = 8 * 3600 * 1000
+GATE_BASE = "https://api.gateio.ws/api/v4"
+TF_MS = 15 * 60 * 1000
+DATA_SOURCE = "Gate.io USDT 永续公共行情 (币安 API 对 GitHub 服务器 451 封锁)"
 
 STABLES = {"USDC", "FDUSD", "TUSD", "BUSD", "USDP", "DAI", "USDE", "PYUSD", "USD1", "XUSD", "EUR", "EURI"}
-EXCLUDE_PARTS = ("USDC", "FDUSD", "TUSD", "BUSD", "USDP", "DAI", "BTCDOM", "DEFI")
+EXCLUDE_BASES = {"USDC", "FDUSD", "TUSD", "BUSD", "USDP", "DAI", "USDE", "PYUSD", "XAU", "XAG", "XPT", "XPD",
+                 "XNG", "WTI", "BRENT", "COPPER", "SPX500", "NAS100", "DJI", "US30", "UK100", "GER40", "HK50",
+                 "N225", "BTCDOM", "DEFI", "USDT"}
 
 TRADE_FIELDS = ["symbol", "side", "qty", "entry", "exit", "opened_utc", "closed_utc", "bars",
                 "reason", "gross", "fees", "funding", "net", "r_multiple"]
@@ -50,24 +55,19 @@ def now_ms():
     return int(time.time() * 1000)
 
 
-def http_json(path, params=None, timeout=20):
+def gate_get(path, params=None, timeout=25):
     q = ("?" + urllib.parse.urlencode(params)) if params else ""
+    url = GATE_BASE + path + q
     last = None
-    for base in API_BASES:
-        req = urllib.request.Request(base + path + q, headers={"User-Agent": "paper-trader-100u/1.0"})
+    for _ in range(2):
+        req = urllib.request.Request(url, headers={"User-Agent": "paper-trader-100u/1.1", "Accept": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as e:
-            body = ""
-            try:
-                body = e.read().decode("utf-8", "replace")[:200]
-            except Exception:
-                pass
-            last = "%s -> HTTP %s %s" % (base, e.code, body)
-        except Exception as e:  # timeout, dns, connection reset...
-            last = "%s -> %s" % (base, e)
-    raise RuntimeError("GET %s failed on all bases: %s" % (path, last))
+        except Exception as e:
+            last = e
+            time.sleep(1.0)
+    raise RuntimeError("GET %s failed: %s" % (url, last))
 
 
 def load_config():
@@ -131,7 +131,6 @@ def build_arrays(bars, cfg):
     }
 
 
-
 # --------------------------------------------------------------------------- state & accounting
 
 def new_state(cfg, t):
@@ -150,6 +149,7 @@ def new_state(cfg, t):
         "peak_equity": float(cfg["starting_equity"]),
         "max_dd_pct": 0.0,
         "bars_processed": 0,
+        "source": DATA_SOURCE,
     }
 
 
@@ -184,12 +184,6 @@ def account_equity(state):
     return eq
 
 
-def floor_step(value, step):
-    if not step or step <= 0:
-        return value
-    return math.floor(value / step + 1e-12) * step
-
-
 # --------------------------------------------------------------------------- strategy
 
 def signal_at(arrays, i, cfg):
@@ -210,7 +204,7 @@ def signal_at(arrays, i, cfg):
     return None
 
 
-def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, flt):
+def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, spec):
     equity = account_equity(state)
     if equity <= 0:
         return None
@@ -220,26 +214,39 @@ def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, flt):
         return None
     slip = cfg["slippage_rate"]
     entry = close_px * (1.0 + slip) if side == "LONG" else close_px * (1.0 - slip)
-    qty = risk / stop_dist
+    tick = spec.get("tick") or 0.0
+    if tick > 0:
+        entry = round(entry / tick) * tick
+    qty_base = risk / stop_dist
     free_margin = max(0.0, equity - used_margin(state))
     cap_notional = min(cfg["max_notional_per_trade"],
                        free_margin * cfg["leverage"],
                        cfg["max_margin_per_trade"] * cfg["leverage"])
-    if qty * entry > cap_notional:
-        qty = cap_notional / entry
-    qty = floor_step(qty, flt.get("step", 0.0))
+    if qty_base * entry > cap_notional:
+        qty_base = cap_notional / entry
+    mult = spec.get("mult") or 1.0
+    contracts = int(math.floor(qty_base / mult + 1e-12))
+    max_size = int(spec.get("max_size") or contracts)
+    min_size = max(1, int(spec.get("min_size") or 1))
+    contracts = min(contracts, max_size)
+    if contracts < min_size:
+        return None
+    qty = contracts * mult
     notional = qty * entry
-    if qty <= 0 or notional < 5.0:
+    if notional < 5.0:
         return None
     stop = entry - stop_dist if side == "LONG" else entry + stop_dist
     tp = entry + cfg["tp_atr"] * atr_val if side == "LONG" else entry - cfg["tp_atr"] * atr_val
+    if tick > 0:
+        stop = round(stop / tick) * tick
+        tp = round(tp / tick) * tick
     entry_fee = notional * cfg["fee_rate"]
     state["balance"] -= entry_fee
     state["fees_total"] += entry_fee
     pos = {
-        "symbol": sym, "side": side, "qty": qty, "entry": entry, "stop": stop, "tp": tp,
-        "r_unit": stop_dist, "margin": notional / cfg["leverage"], "notional": notional,
-        "opened_at": bar_t, "bars": 0, "be": False, "funding": 0.0,
+        "symbol": sym, "side": side, "qty": qty, "contracts": contracts, "entry": entry,
+        "stop": stop, "tp": tp, "r_unit": stop_dist, "margin": notional / cfg["leverage"],
+        "notional": notional, "opened_at": bar_t, "bars": 0, "be": False, "funding": 0.0,
         "entry_fee": entry_fee, "last": close_px,
     }
     state["positions"].append(pos)
@@ -298,7 +305,20 @@ def append_equity_csv(t, equity):
         w.writerow([utc(t), "%.6f" % equity])
 
 
-def process_bar(state, cfg, sym, arrays, i, flt, funding_rate, allow_entry):
+# --------------------------------------------------------------------------- bar processing
+
+def funding_cost(pos, bar_open_ms, bar_close_ms, finfo, price):
+    interval = int(finfo.get("interval_ms") or 0)
+    nxt = int(finfo.get("next_apply_ms") or 0)
+    if interval <= 0 or nxt <= 0:
+        return 0.0
+    ft = nxt - ((nxt - bar_close_ms) // interval) * interval
+    if bar_open_ms < ft <= bar_close_ms:
+        return pos["qty"] * price * finfo.get("rate", 0.0) * (1.0 if pos["side"] == "LONG" else -1.0)
+    return 0.0
+
+
+def process_bar(state, cfg, sym, arrays, i, spec, finfo, allow_entry):
     b = arrays["bars"][i]
     state["mark"][sym] = b["c"]
     state["bars_processed"] += 1
@@ -320,10 +340,10 @@ def process_bar(state, cfg, sym, arrays, i, flt, funding_rate, allow_entry):
                 exit_px, reason = pos["tp"], "TP"
         if exit_px is None and pos["bars"] >= cfg["time_stop_bars"]:
             exit_px, reason = b["c"], "TIME"
-        if (b["t"] + TF_MS) // FUNDING_MS > b["t"] // FUNDING_MS:
-            cost = pos["qty"] * b["c"] * funding_rate * (1.0 if pos["side"] == "LONG" else -1.0)
-            pos["funding"] += cost
-            state["funding_total"] += cost
+        fc = funding_cost(pos, b["t"], b["t"] + TF_MS, finfo, b["c"])
+        if fc:
+            pos["funding"] += fc
+            state["funding_total"] += fc
         if exit_px is not None:
             close_position(state, cfg, pos, exit_px, reason, b["t"] + TF_MS)
             pos = None
@@ -339,10 +359,10 @@ def process_bar(state, cfg, sym, arrays, i, flt, funding_rate, allow_entry):
     if pos is None and allow_entry and len(state["positions"]) < cfg["max_positions"]:
         side = signal_at(arrays, i, cfg)
         if side is not None:
-            open_position(state, cfg, sym, side, b["c"], arrays["atr"][i], b["t"], flt)
+            open_position(state, cfg, sym, side, b["c"], arrays["atr"][i], b["t"], spec)
 
 
-def process_symbol(state, cfg, sym, bars, flt, funding_rate):
+def process_symbol(state, cfg, sym, bars, spec, finfo):
     """bars: closed 15m candles, oldest first. Processes every candle newer than last_bar[sym]."""
     if not bars:
         return
@@ -356,7 +376,7 @@ def process_symbol(state, cfg, sym, bars, flt, funding_rate):
         if b["t"] <= last:
             continue
         allow_entry = (b["t"] + TF_MS) <= state["deadline"]
-        process_bar(state, cfg, sym, arrays, i, flt, funding_rate, allow_entry)
+        process_bar(state, cfg, sym, arrays, i, spec, finfo, allow_entry)
         state["last_bar"][sym] = b["t"]
 
 
@@ -380,83 +400,92 @@ def selftest():
         bars.append({"t": t0 + i * tf, "o": o, "h": h, "l": l, "c": c, "v": 1.0})
         px = c
     state = new_state(cfg, t0)
-    state["last_bar"]["TESTUSDT"] = bars[0]["t"]
-    flt = {"step": 0.001, "tick": 0.0001}
+    state["last_bar"]["TEST_USDT"] = bars[0]["t"]
+    spec = {"mult": 0.001, "tick": 0.0001, "min_size": 1, "max_size": 1000000}
+    finfo = {"rate": 0.0001, "interval_ms": 8 * 3600 * 1000, "next_apply_ms": t0 + 8 * 3600 * 1000}
     arrays = build_arrays(bars, cfg)
     for i in range(1, len(bars)):
-        process_bar(state, cfg, "TESTUSDT", arrays, i, flt, 0.0001, True)
+        process_bar(state, cfg, "TEST_USDT", arrays, i, spec, finfo, True)
     eq = account_equity(state)
     chk = state["balance"] + sum(unrealized(p, p["last"]) for p in state["positions"])
     assert abs(eq - chk) < 1e-9, "equity identity broken"
     assert state["bars_processed"] == len(bars) - 1
+    PERSIST = True
     print("selftest ok: trades=%d open=%d balance=%.4f equity=%.4f" % (
         len(state["trades"]), len(state["positions"]), state["balance"], eq))
 
 
 
-# --------------------------------------------------------------------------- market data
+# --------------------------------------------------------------------------- market data (Gate.io)
 
-def fetch_filters(exinfo):
+def fetch_tickers():
+    return gate_get("/futures/usdt/tickers")
+
+
+def fetch_contracts():
     out = {}
-    for s in exinfo.get("symbols", []):
-        if s.get("contractType") != "PERPETUAL" or s.get("status") != "TRADING":
-            continue
-        step = tick = None
-        min_notional = 5.0
-        for f in s.get("filters", []):
-            ft = f.get("filterType")
-            if ft == "LOT_SIZE":
-                step = float(f.get("stepSize", 0) or 0)
-            elif ft == "PRICE_FILTER":
-                tick = float(f.get("tickSize", 0) or 0)
-            elif ft == "MIN_NOTIONAL":
-                min_notional = float(f.get("notional", 5.0) or 5.0)
-        out[s["symbol"]] = {"step": step, "tick": tick, "min_notional": min_notional}
+    for c in gate_get("/futures/usdt/contracts"):
+        name = c.get("name")
+        if name:
+            out[name] = c
     return out
 
 
-def pick_universe(tickers, filters, cfg):
-    rows = []
-    for t in tickers:
-        sym = t.get("symbol", "")
-        if not sym.endswith("USDT"):
-            continue
-        base = sym[:-4]
-        if base in STABLES or any(x in base for x in EXCLUDE_PARTS):
-            continue
-        if sym not in filters:
-            continue
-        qv = float(t.get("quoteVolume", 0) or 0)
-        if qv < cfg["min_quote_volume_usdt"] and sym not in cfg["always_include"]:
-            continue
-        rows.append((qv, sym))
-    rows.sort(reverse=True)
-    uni = [s for _, s in rows[:cfg["universe_top_n"]]]
-    for s in cfg["always_include"]:
-        if s not in uni and s in filters:
-            uni.append(s)
-    return uni
+def contract_spec(ci):
+    return {
+        "mult": float(ci.get("quanto_multiplier") or 1) or 1.0,
+        "tick": float(ci.get("order_price_round") or 0) or 0.0,
+        "min_size": float(ci.get("order_size_min") or 1),
+        "max_size": float(ci.get("order_size_max") or 1e12),
+        "leverage_max": float(ci.get("leverage_max") or 10),
+    }
 
 
-def fetch_klines(sym, interval, limit, now):
-    raw = http_json("/fapi/v1/klines", {"symbol": sym, "interval": interval, "limit": limit})
+def contract_funding(ci):
+    return {
+        "rate": float(ci.get("funding_rate") or 0.0),
+        "interval_ms": int(float(ci.get("funding_interval") or 28800)) * 1000,
+        "next_apply_ms": int(float(ci.get("funding_next_apply") or 0)) * 1000,
+    }
+
+
+def fetch_klines(contract, interval, limit, now):
+    raw = gate_get("/futures/usdt/candlesticks", {"contract": contract, "interval": interval, "limit": limit})
     bars = []
     for k in raw:
-        if int(k[6]) > now:  # candle still open
+        t = int(k["t"]) * 1000
+        if t + TF_MS > now:  # candle still open
             continue
-        bars.append({"t": int(k[0]), "o": float(k[1]), "h": float(k[2]),
-                     "l": float(k[3]), "c": float(k[4]), "v": float(k[5])})
+        bars.append({"t": t, "o": float(k["o"]), "h": float(k["h"]),
+                     "l": float(k["l"]), "c": float(k["c"]), "v": float(k.get("v") or 0)})
+    bars.sort(key=lambda b: b["t"])
     return bars
 
 
-def fetch_funding():
-    out = {}
-    for p in http_json("/fapi/v1/premiumIndex"):
-        try:
-            out[p["symbol"]] = float(p.get("lastFundingRate", 0.0) or 0.0)
-        except Exception:
-            pass
-    return out
+def pick_universe(tickers, contracts, cfg):
+    rows = []
+    for t in tickers:
+        c = t.get("contract", "")
+        if not c.endswith("_USDT"):
+            continue
+        base = c[:-5]
+        if base in STABLES or base in EXCLUDE_BASES:
+            continue
+        ci = contracts.get(c)
+        if not ci:
+            continue
+        if ci.get("in_delisting") or ci.get("status") not in (None, "trading") or ci.get("is_pre_market"):
+            continue
+        qv = float(t.get("volume_24h_quote") or t.get("volume_24h_settle") or 0)
+        if qv < cfg["min_quote_volume_usdt"] and c not in cfg["always_include"]:
+            continue
+        rows.append((qv, c))
+    rows.sort(reverse=True)
+    uni = [c for _, c in rows[:cfg["universe_top_n"]]]
+    for c in cfg["always_include"]:
+        if c not in uni and c in contracts:
+            uni.append(c)
+    return uni
 
 
 # --------------------------------------------------------------------------- report
@@ -488,7 +517,7 @@ def write_report(state, cfg):
     L.append("- 状态: **%s**" % ("已结束" if state.get("finished") else "运行中"))
     L.append("- 开始 (UTC): %s" % utc(state["started_at"]))
     L.append("- 计划结束 (UTC): %s" % utc(state["deadline"]))
-    L.append("- 数据: 币安 U 本位永续公共行情, %dm K线, 仅模拟成交 (无真实下单)" % cfg["timeframe_minutes"])
+    L.append("- 行情: %s, %dm K线, 仅模拟成交 (无真实下单)" % (state.get("source") or DATA_SOURCE, cfg["timeframe_minutes"]))
     L.append("- 参数: %sx 杠杆, 单笔风险 %.1f%% 权益, 单笔保证金上限 %.0f USDT, 单笔名义上限 %.0f USDT, 最多同时 %d 笔" % (
         cfg["leverage"], cfg["risk_per_trade_pct"], cfg["max_margin_per_trade"], cfg["max_notional_per_trade"], cfg["max_positions"]))
     L.append("")
@@ -542,7 +571,8 @@ def write_report(state, cfg):
     L.append("| Profit factor | %s |" % f2(pf))
     L.append("| 期望值/笔 | %s USDT |" % f2((realized / len(trades)) if trades else 0.0))
     L.append("")
-    L.append("> 说明: 模拟成交按收盘价加滑点, 手续费 0.05%/边, 滑点 0.02%/边, 资金费按最近一期费率在 00/08/16 UTC 计入。")
+    L.append("> 成本: 手续费 %.2f%%/边 (Gate 永续 taker 档), 滑点 %.2f%%/边, 资金费按合约当前费率在其结算时点 (4h/8h) 计入。" % (
+        cfg["fee_rate"] * 100.0, cfg["slippage_rate"] * 100.0))
     L.append("> 同一根K线同时触及止损和止盈时按先止损处理 (保守)。这不是投资建议。")
     with open(REPORT_PATH, "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
@@ -559,11 +589,10 @@ def run():
         print("run finished at %s; nothing to do" % utc(state["deadline"]))
         return
 
-    tickers = http_json("/fapi/v1/ticker/24hr")
-    exinfo = http_json("/fapi/v1/exchangeInfo")
-    funding = fetch_funding()
-    filters = fetch_filters(exinfo)
-    universe = pick_universe(tickers, filters, cfg)
+    tickers = fetch_tickers()
+    contracts = fetch_contracts()
+    universe = pick_universe(tickers, contracts, cfg)
+    print("universe(%d): %s" % (len(universe), ", ".join(universe)))
 
     if state is None:
         state = new_state(cfg, now)
@@ -576,13 +605,15 @@ def run():
             syms.append(p["symbol"])
 
     for sym in syms:
-        flt = filters.get(sym, {"step": 0.0, "tick": 0.0, "min_notional": 5.0})
+        ci = contracts.get(sym)
+        if not ci:
+            continue
         try:
             bars = fetch_klines(sym, interval, 400, now)
         except Exception as e:
             print("klines failed for %s: %s" % (sym, e))
             continue
-        process_symbol(state, cfg, sym, bars, flt, funding.get(sym, 0.0))
+        process_symbol(state, cfg, sym, bars, contract_spec(ci), contract_funding(ci))
 
     if now >= state["deadline"] and not state["finished"]:
         for pos in list(state["positions"]):
