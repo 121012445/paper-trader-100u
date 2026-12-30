@@ -1,6 +1,10 @@
 name: probe-endpoints
 
 on:
+  push:
+    paths:
+      - "probe.py"
+      - ".github/workflows/probe.yml"
   workflow_dispatch:
 
 jobs:
