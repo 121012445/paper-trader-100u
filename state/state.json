@@ -1,6 +1,6 @@
 {
  "balance": 99.77987800000001,
- "bars_processed": 14,
+ "bars_processed": 28,
  "deadline": 1798747970025,
  "equity_curve": [
   [
@@ -10,6 +10,10 @@
   [
    1798661744555,
    99.726378
+  ],
+  [
+   1798662957299,
+   99.842878
   ]
  ],
  "fees_total": 0.22012199999999998,
@@ -17,58 +21,58 @@
  "funding_total": 0.0,
  "last_bar": {
   "ANT_USDT": 1798659900000,
-  "BTC_USDT": 1798660800000,
-  "DOGE_USDT": 1798660800000,
-  "ETH_USDT": 1798660800000,
-  "HOME_USDT": 1798660800000,
-  "HYPE_USDT": 1798660800000,
-  "MAGMA_USDT": 1798660800000,
+  "BTC_USDT": 1798661700000,
+  "DOGE_USDT": 1798661700000,
+  "ETH_USDT": 1798661700000,
+  "HOME_USDT": 1798661700000,
+  "HYPE_USDT": 1798661700000,
+  "MAGMA_USDT": 1798661700000,
   "MU_USDT": 1798659900000,
-  "NEAR_USDT": 1798660800000,
+  "NEAR_USDT": 1798661700000,
   "SKHYNIX_USDT": 1798659900000,
   "SNDK_USDT": 1798659900000,
-  "SOL_USDT": 1798660800000,
+  "SOL_USDT": 1798661700000,
   "SOXL_USDT": 1798659900000,
-  "SUI_USDT": 1798660800000,
-  "TAO_USDT": 1798660800000,
-  "UNI_USDT": 1798660800000,
-  "WLD_USDT": 1798660800000,
-  "XRP_USDT": 1798660800000,
-  "ZEC_USDT": 1798660800000
+  "SUI_USDT": 1798661700000,
+  "TAO_USDT": 1798661700000,
+  "UNI_USDT": 1798661700000,
+  "WLD_USDT": 1798661700000,
+  "XRP_USDT": 1798661700000,
+  "ZEC_USDT": 1798661700000
  },
  "mark": {
   "ANT_USDT": 152.14,
-  "BTC_USDT": 48400.4,
-  "DOGE_USDT": 0.04573,
-  "ETH_USDT": 1561.56,
-  "HOME_USDT": 0.014192,
-  "HYPE_USDT": 64.845,
-  "MAGMA_USDT": 4.09512,
+  "BTC_USDT": 48363.3,
+  "DOGE_USDT": 0.04579,
+  "ETH_USDT": 1563.19,
+  "HOME_USDT": 0.014017,
+  "HYPE_USDT": 64.942,
+  "MAGMA_USDT": 3.75984,
   "MU_USDT": 699.67,
-  "NEAR_USDT": 2.5072,
+  "NEAR_USDT": 2.5,
   "SKHYNIX_USDT": 824.63,
   "SNDK_USDT": 85.82,
-  "SOL_USDT": 58.82,
+  "SOL_USDT": 58.94,
   "SOXL_USDT": 35.21,
-  "SUI_USDT": 0.5371,
-  "TAO_USDT": 152.1,
-  "UNI_USDT": 4.744,
-  "WLD_USDT": 0.245,
-  "XRP_USDT": 0.7432,
-  "ZEC_USDT": 949.94
+  "SUI_USDT": 0.5377,
+  "TAO_USDT": 153.7,
+  "UNI_USDT": 4.754,
+  "WLD_USDT": 0.2451,
+  "XRP_USDT": 0.7428,
+  "ZEC_USDT": 956.55
  },
  "max_dd_pct": 0.2736219999999747,
  "peak_equity": 100.0,
  "positions": [
   {
-   "bars": 0,
+   "bars": 1,
    "be": false,
    "contracts": 15,
    "entry": 64.83200000000001,
    "entry_fee": 0.07293600000000001,
    "fee_rate": 0.00075,
    "funding": 0.0,
-   "last": 64.845,
+   "last": 64.942,
    "margin": 19.449600000000004,
    "notional": 97.24800000000002,
    "opened_at": 1798660800000,
@@ -80,14 +84,14 @@
    "tp": 63.827
   },
   {
-   "bars": 0,
+   "bars": 1,
    "be": false,
    "contracts": 13,
    "entry": 0.7431,
    "entry_fee": 0.07245225,
    "fee_rate": 0.00075,
    "funding": 0.0,
-   "last": 0.7432,
+   "last": 0.7428,
    "margin": 19.3206,
    "notional": 96.603,
    "opened_at": 1798660800000,
@@ -99,14 +103,14 @@
    "tp": 0.7339
   },
   {
-   "bars": 0,
+   "bars": 1,
    "be": false,
    "contracts": 21,
    "entry": 4.745,
    "entry_fee": 0.07473375,
    "fee_rate": 0.00075,
    "funding": 0.0,
-   "last": 4.744,
+   "last": 4.754,
    "margin": 19.929,
    "notional": 99.645,
    "opened_at": 1798660800000,
@@ -118,6 +122,12 @@
    "tp": 4.853
   }
  ],
+ "risk": {
+  "day": "2026-12-30",
+  "day_halted": false,
+  "day_start_equity": 99.84287800000003,
+  "halt_reason": ""
+ },
  "source": "Gate.io USDT 永续公共行情 (币安 API 对 GitHub 服务器 451 封锁)",
  "started_at": 1798661570025,
  "trades": []
