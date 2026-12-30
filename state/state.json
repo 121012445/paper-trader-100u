@@ -1,5 +1,5 @@
 {
- "balance": 98.24190539447503,
+ "balance": 100.41310333142502,
  "bars_processed": 84,
  "deadline": 1798747970025,
  "equity_curve": [
@@ -86,9 +86,17 @@
   [
    1798666248743,
    100.358878
+  ],
+  [
+   1798666438129,
+   100.362905
+  ],
+  [
+   1798666619936,
+   100.413103
   ]
  ],
- "fees_total": 0.366553905525,
+ "fees_total": 0.442973368575,
  "finished": false,
  "funding_total": 0.0,
  "last_bar": {
@@ -128,64 +136,17 @@
   "SOXL_USDT": 35.21,
   "SUI_USDT": 0.5364,
   "TAO_USDT": 151.3,
-  "UNI_USDT": 4.829,
+  "UNI_USDT": 4.857,
   "WLD_USDT": 0.2466,
   "XRP_USDT": 0.7479,
   "ZEC_USDT": 955.08
  },
  "max_dd_pct": 0.3880897999698019,
  "peak_equity": 100.74987800000002,
- "positions": [
-  {
-   "bars": 5,
-   "be": true,
-   "contracts": 21,
-   "entry": 4.745,
-   "entry_fee": 0.07473375,
-   "fee_rate": 0.00075,
-   "funding": 0.0,
-   "last": 4.829,
-   "margin": 19.929,
-   "notional": 99.645,
-   "opened_at": 1798660800000,
-   "qty": 21.0,
-   "r_unit": 0.053949248630123715,
-   "side": "LONG",
-   "stop": 4.745,
-   "symbol": "UNI_USDT",
-   "tp": 4.853
-  }
- ],
- "price_hist": {
-  "UNI_USDT": [
-   [
-    1798666316583,
-    4.817
-   ],
-   [
-    1798666328004,
-    4.817
-   ],
-   [
-    1798666339397,
-    4.822
-   ],
-   [
-    1798666350785,
-    4.825
-   ],
-   [
-    1798666362190,
-    4.832
-   ],
-   [
-    1798666373156,
-    4.829
-   ]
-  ]
- },
+ "positions": [],
+ "price_hist": {},
  "risk": {
-  "consecutive_losses": 2,
+  "consecutive_losses": 0,
   "day": "2026-12-30",
   "day_halted": false,
   "day_start_equity": 99.84287800000003,
@@ -225,6 +186,22 @@
    "reason": "SL",
    "side": "SHORT",
    "symbol": "HYPE_USDT"
+  },
+  {
+   "bars": 5,
+   "closed_utc": "2026-12-30 21:34",
+   "entry": 4.745,
+   "exit": 4.8520294,
+   "fees": 0.151153,
+   "funding": 0.0,
+   "gross": 2.247617,
+   "net": 2.096464,
+   "opened_utc": "2026-12-30 20:00",
+   "qty": 21.0,
+   "r_multiple": 1.9839,
+   "reason": "TP",
+   "side": "LONG",
+   "symbol": "UNI_USDT"
   }
  ]
 }
