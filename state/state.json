@@ -1,5 +1,5 @@
 {
- "balance": 98.41067997253502,
+ "balance": 99.48806505143502,
  "bars_processed": 996,
  "deadline": 1798747970025,
  "equity_curve": [
@@ -124,7 +124,7 @@
    99.07368
   ]
  ],
- "fees_total": 1.4072201512650002,
+ "fees_total": 1.4803402723650003,
  "finished": false,
  "funding_total": 0.0133534962,
  "last_bar": {
@@ -174,62 +174,15 @@
   "TAO_USDT": 152.1,
   "UNI_USDT": 4.955,
   "WLD_USDT": 0.2502,
-  "XRP_USDT": 0.7537,
+  "XRP_USDT": 0.7497,
   "ZEC_USDT": 1043.36
  },
  "max_dd_pct": 0.926320027464982,
  "peak_equity": 100.0,
- "positions": [
-  {
-   "bars": 11,
-   "be": false,
-   "contracts": 13,
-   "entry": 0.7588,
-   "entry_fee": 0.07398300000000001,
-   "fee_rate": 0.00075,
-   "funding": 0.0,
-   "last": 0.7537,
-   "margin": 19.7288,
-   "notional": 98.644,
-   "opened_at": 1798717500000,
-   "qty": 130.0,
-   "r_unit": 0.0045063346509879665,
-   "side": "SHORT",
-   "stop": 0.7633000000000001,
-   "symbol": "XRP_USDT",
-   "tp": 0.7498
-  }
- ],
- "price_hist": {
-  "XRP_USDT": [
-   [
-    1798728530144,
-    0.7547
-   ],
-   [
-    1798728540676,
-    0.7545
-   ],
-   [
-    1798728551196,
-    0.7536
-   ],
-   [
-    1798728561758,
-    0.7527
-   ],
-   [
-    1798728572277,
-    0.7532
-   ],
-   [
-    1798728582849,
-    0.7537
-   ]
-  ]
- },
+ "positions": [],
+ "price_hist": {},
  "risk": {
-  "consecutive_losses": 1,
+  "consecutive_losses": 0,
   "day": "2026-12-31",
   "day_halted": false,
   "day_start_equity": 99.96259090488499,
@@ -385,6 +338,22 @@
    "reason": "SL",
    "side": "LONG",
    "symbol": "HYPE_USDT"
+  },
+  {
+   "bars": 11,
+   "closed_utc": "2026-12-31 14:52",
+   "entry": 0.7588,
+   "exit": 0.74994996,
+   "fees": 0.147103,
+   "funding": 0.0,
+   "gross": 1.150505,
+   "net": 1.003402,
+   "opened_utc": "2026-12-31 11:45",
+   "qty": 130.0,
+   "r_multiple": 1.9639,
+   "reason": "TP",
+   "side": "SHORT",
+   "symbol": "XRP_USDT"
   }
  ]
 }
