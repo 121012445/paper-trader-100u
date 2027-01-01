@@ -8,7 +8,7 @@ measured here is the same engine that later runs live in paper mode, with the
 same maker/taker fee, slippage and funding assumptions.
 
 Usage:
-    python backtest.py --days 90 --windows 3 --out backtest_results.md
+    python backtest.py --days 84 --windows 3 --out backtest_results.md
 """
 import argparse
 import time
@@ -19,6 +19,7 @@ import bot
 TF_MS = bot.TF_MS
 DAY_MS = 86400 * 1000
 WARMUP_BARS = 400
+MAX_BACK_BARS = 9000  # Gate serves only the most recent ~10000 15m candles
 
 UNIVERSE = [
     "BTC_USDT", "ETH_USDT", "SOL_USDT", "XRP_USDT", "DOGE_USDT", "ADA_USDT", "AVAX_USDT",
@@ -64,7 +65,11 @@ def day(ms):
 
 
 def fetch_history(contract, days, now_s):
-    """Closed 15m candles, oldest first, walking backwards with the `to` cursor."""
+    """Closed 15m candles, oldest first, walking backwards with the `to` cursor.
+
+    Gate only serves the most recent ~10000 candles ("Candlestick too long ago"),
+    so the walk stops at MAX_BACK_BARS (about 93 days on 15m).
+    """
     start = now_s - days * 86400
     to = now_s
     got = {}
@@ -85,8 +90,10 @@ def fetch_history(contract, days, now_s):
                 oldest = t
         if oldest is None or oldest <= start:
             break
+        if now_s - oldest >= MAX_BACK_BARS * 900:
+            break
         to = oldest - 1
-        time.sleep(0.12)
+        time.sleep(0.08)
     return [got[t] for t in sorted(got) if t * 1000 + TF_MS <= now_s * 1000]
 
 
@@ -154,7 +161,7 @@ def summarize(state, cfg, max_dd):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--days", type=int, default=90)
+    ap.add_argument("--days", type=int, default=84)
     ap.add_argument("--windows", type=int, default=3)
     ap.add_argument("--out", default="backtest_results.md")
     args = ap.parse_args()

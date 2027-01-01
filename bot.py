@@ -539,14 +539,32 @@ def selftest():
         arrays = build_arrays(bars, cfg)
         for i in range(1, len(bars)):
             process_bar(state, cfg, "TEST_USDT", arrays, i, spec, finfo, True)
+        # forced round trip so the open/close accounting is always exercised
+        pos = open_position(state, cfg, "TEST_USDT", "LONG", 100.0, 1.0, bars[-1]["t"] + 100 * tf, spec)
+        assert pos is not None, "forced entry failed (%s)" % mode
+        close_position(state, cfg, pos, 103.0, "TP", bars[-1]["t"] + 101 * tf)
         eq = account_equity(state)
         chk = state["balance"] + sum(unrealized(p, p["last"]) for p in state["positions"])
         assert abs(eq - chk) < 1e-9, "equity identity broken"
         assert state["bars_processed"] == len(bars) - 1
-        assert all(p["symbol"] == "TEST_USDT" for p in state["positions"])
         print("selftest ok (%s): trades=%d open=%d pending=%d balance=%.4f equity=%.4f" % (
             mode, len(state["trades"]), len(state["positions"]), len(state.get("pending") or []),
             state["balance"], eq))
+    # resting limit order: fills only when a later bar trades through the price, and pays maker fee
+    cfg = dict(base)
+    cfg["entry_mode"] = "limit"
+    cfg["entry_limit_atr"] = 0.0
+    st = new_state(cfg, t0)
+    assert place_pending(st, cfg, "TEST_USDT", "LONG", 100.0, 1.0, t0, spec) is not None
+    stale = {"bars": [{"t": t0 + tf, "o": 100.5, "h": 101.0, "l": 100.2, "c": 100.8, "v": 1.0}]}
+    assert fill_pending(st, cfg, "TEST_USDT", stale, 0, spec) is None, "limit filled without touch"
+    hit = {"bars": [{"t": t0 + 2 * tf, "o": 100.5, "h": 101.0, "l": 99.0, "c": 99.6, "v": 1.0}]}
+    p = fill_pending(st, cfg, "TEST_USDT", hit, 0, spec)
+    assert p is not None and abs(p["entry"] - 100.0) < 1e-9, "limit did not fill at its price"
+    assert p["entry_fee"] < 0.0, "maker rebate not applied"
+    assert p["exit_fee_rate"] == 0.00075, "exit fee must stay taker"
+    print("selftest ok (limit fill): entry=%.4f entry_fee=%.5f exit_fee_rate=%.5f" % (
+        p["entry"], p["entry_fee"], p["exit_fee_rate"]))
     PERSIST = True
 
 

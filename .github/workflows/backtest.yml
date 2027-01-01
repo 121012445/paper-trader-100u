@@ -28,7 +28,7 @@ jobs:
       - name: Offline selftest
         run: python bot.py --selftest
       - name: Walk-forward backtest (Gate.io 15m history)
-        run: python backtest.py --days 90 --windows 3 --out backtest_results.md
+        run: python backtest.py --days 84 --windows 3 --out backtest_results.md
       - name: Commit results
         if: always()
         run: |
