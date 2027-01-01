@@ -93,6 +93,24 @@ VARIANTS = [
         "trend_filter": True, "cooldown_bars_after_sl": 8,
         "stop_atr": 1.5, "tp_atr": 4.5, "breakeven_at_r": 99.0,
         "trail_atr": 0.0, "min_abs_change_24h": 0.0}),
+    ("P L + 限价回踩入场", {
+        "strategy": "breakout", "breakout_bars": 40, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 2.5, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 2.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0}),
+    ("Q N + 限价回踩入场", {
+        "strategy": "breakout", "breakout_bars": 96, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 2.5, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 2.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0}),
+    ("R P + 追踪1.5ATR 只在24h波动≥4%", {
+        "strategy": "breakout", "breakout_bars": 40, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 2.5, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 1.5, "trail_start_r": 1.0, "min_abs_change_24h": 4.0}),
 ]
 
 
