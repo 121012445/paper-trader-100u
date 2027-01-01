@@ -1,1 +1,2 @@
 symbol,side,qty,entry,exit,opened_utc,closed_utc,bars,reason,gross,fees,funding,net,r_multiple
+PUMP_USDT,LONG,26000.0,0.003761,0.00382257,2027-01-01 12:45,2027-01-01 14:05,4,SL,1.600789,0.064761,0.0,1.536028,0.8077
