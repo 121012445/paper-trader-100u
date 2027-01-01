@@ -36,6 +36,7 @@
   "trail_atr": 1.5,
   "trail_start_r": 1.0,
   "min_abs_change_24h": 4.0,
+  "long_only": false,
   "emergency_drop_pct": 2.0,
   "emergency_window_sec": 60,
   "emergency_slippage_rate": 0.005,

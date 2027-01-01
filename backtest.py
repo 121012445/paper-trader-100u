@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Walk-forward backtest of the paper-trader strategy on real Gate.io 15m candles.
+Walk-forward backtest of the paper-trader strategy on real Gate.io candles.
 
 It calls bot.py's own signal / entry / exit / accounting functions, so what is
 measured here is the same engine that later runs live in paper mode, with the
 same maker/taker fee, slippage and funding assumptions.
 
 Usage:
-    python backtest.py --days 84 --windows 3 --out backtest_results.md
+    python backtest.py --tf 15m --days 84 --windows 3 --out backtest_results.md
+    python backtest.py --tf 1h  --days 240 --windows 4 --out backtest_results.md
 """
 import argparse
 import time
@@ -19,7 +20,8 @@ import bot
 TF_MS = bot.TF_MS
 DAY_MS = 86400 * 1000
 WARMUP_BARS = 400
-MAX_BACK_BARS = 9000  # Gate serves only the most recent ~10000 15m candles
+MAX_BACK_BARS = 9000  # Gate serves only the most recent ~10000 candles
+TF_MAP = {"15m": 15 * 60 * 1000, "30m": 30 * 60 * 1000, "1h": 3600 * 1000, "4h": 4 * 3600 * 1000}
 
 UNIVERSE = [
     "BTC_USDT", "ETH_USDT", "SOL_USDT", "XRP_USDT", "DOGE_USDT", "ADA_USDT", "AVAX_USDT",
@@ -113,16 +115,60 @@ VARIANTS = [
         "trail_atr": 1.5, "trail_start_r": 1.0, "min_abs_change_24h": 4.0}),
 ]
 
+# 1h suites: fewer trades, bigger moves, cost per trade much smaller relative to ATR
+VARIANTS_1H = [
+    ("V1 突破48h+止损3ATR+追踪3ATR+限价", {
+        "strategy": "breakout", "breakout_bars": 48, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 240,
+        "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("V2 V1 市价入场 (对照)", {
+        "strategy": "breakout", "breakout_bars": 48, "entry_mode": "market",
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 240,
+        "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("V3 突破24h+止损2.5+追踪2.5", {
+        "strategy": "breakout", "breakout_bars": 24, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 240,
+        "stop_atr": 2.5, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 2.5, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("V4 突破96h+止损3+追踪3", {
+        "strategy": "breakout", "breakout_bars": 96, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 240,
+        "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("V5 V1 只做多", {
+        "strategy": "breakout", "breakout_bars": 48, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 240,
+        "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": True}),
+    ("V6 V1 去掉趋势过滤", {
+        "strategy": "breakout", "breakout_bars": 48, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": False, "cooldown_bars_after_sl": 12, "time_stop_bars": 240,
+        "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("V7 1h回踩EMA20/60 RSI 止损2.5 止盈5", {
+        "strategy": "pullback", "entry_mode": "limit", "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 96,
+        "stop_atr": 2.5, "tp_atr": 5.0, "breakeven_at_r": 99.0,
+        "trail_atr": 0.0, "min_abs_change_24h": 0.0, "long_only": False}),
+]
+
 
 def day(ms):
     return datetime.fromtimestamp(ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
 
 
-def fetch_history(contract, days, now_s):
-    """Closed 15m candles, oldest first, walking backwards with the `to` cursor.
+def fetch_history(contract, days, now_s, tf_name="15m"):
+    """Closed candles of the given interval, oldest first, walking backwards with `to`.
 
     Gate only serves the most recent ~10000 candles ("Candlestick too long ago"),
-    so the walk stops at MAX_BACK_BARS (about 93 days on 15m).
+    so the walk stops at MAX_BACK_BARS of TF_MS each.
     """
     start = now_s - days * 86400
     to = now_s
@@ -130,7 +176,7 @@ def fetch_history(contract, days, now_s):
     calls = 0
     while to > start and calls < 40:
         raw = bot.gate_get("/futures/usdt/candlesticks",
-                           {"contract": contract, "interval": "15m", "limit": 1000, "to": to})
+                           {"contract": contract, "interval": tf_name, "limit": 1000, "to": to})
         calls += 1
         if not raw:
             break
@@ -144,7 +190,7 @@ def fetch_history(contract, days, now_s):
                 oldest = t
         if oldest is None or oldest <= start:
             break
-        if now_s - oldest >= MAX_BACK_BARS * 900:
+        if now_s - oldest >= MAX_BACK_BARS * (TF_MS // 1000):
             break
         to = oldest - 1
         time.sleep(0.08)
@@ -214,11 +260,18 @@ def summarize(state, cfg, max_dd):
 
 
 def main():
+    global TF_MS
     ap = argparse.ArgumentParser()
+    ap.add_argument("--tf", default="15m", choices=sorted(TF_MAP))
     ap.add_argument("--days", type=int, default=84)
     ap.add_argument("--windows", type=int, default=3)
     ap.add_argument("--out", default="backtest_results.md")
     args = ap.parse_args()
+
+    TF_MS = TF_MAP[args.tf]
+    bot.TF_MS = TF_MS
+    warmup_days = int(WARMUP_BARS * TF_MS / DAY_MS) + 2
+    variants = VARIANTS if args.tf == "15m" else VARIANTS_1H
 
     now_s = int(time.time())
     now_ms = now_s * 1000
@@ -229,7 +282,7 @@ def main():
     data = {}
     for sym in sorted(specs):
         try:
-            bars = fetch_history(sym, args.days + 5, now_s)
+            bars = fetch_history(sym, args.days + warmup_days, now_s, args.tf)
         except Exception as e:
             print("fetch failed %s: %s" % (sym, e))
             continue
@@ -253,7 +306,7 @@ def main():
 
     base_cfg = bot.load_config()
     results = []
-    for name, over in VARIANTS:
+    for name, over in variants:
         cfg = dict(base_cfg)
         cfg.update(over)
         cells = []
@@ -264,12 +317,12 @@ def main():
         results.append((name, cells))
 
     L = []
-    L.append("# 回测结果 (Gate.io 真实 15m 历史)")
+    L.append("# 回测结果 (Gate.io 真实 %s 历史)" % args.tf)
     L.append("")
     L.append("- 币种池: %d 个 USDT 永续 (%s)" % (len(data), ", ".join(sorted(data))))
     L.append("- 区间: %s ~ %s, 切成 %d 个 %d 天窗口, 每个窗口独立从 %.0f USDT 起跑" % (
         day(windows[0][0]), day(windows[-1][1]), len(windows), args.days // args.windows, base_cfg["starting_equity"]))
-    L.append("- 引擎: 直接调用 bot.py 的信号/开平仓/记账代码; 市价按 taker 0.075% + 滑点 0.02%, 限价成交按 maker -0.01%, 资金费 0.01%/8h")
+    L.append("- 引擎: 直接调用 bot.py 的信号/开平仓/记账代码; 周期 %s; 市价按 taker 0.075%% + 滑点 0.02%%, 限价成交按 maker -0.01%%, 资金费 0.01%%/8h" % args.tf)
     L.append("- 注意: 固定币种池、不含币安上币事件、不模拟盘口深度; 用来比较变体相对优劣, 不是收益承诺")
     L.append("")
     L.append("## 各窗口明细")
