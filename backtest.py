@@ -196,6 +196,41 @@ VARIANTS_4H = [
         "trend_filter": False, "cooldown_bars_after_sl": 12, "time_stop_bars": 180,
         "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
         "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("X1 W2 去掉时间止损(720根)", {
+        "strategy": "breakout", "breakout_bars": 120, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 720,
+        "stop_atr": 4.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 4.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("X2 突破240根+止损4+追踪4", {
+        "strategy": "breakout", "breakout_bars": 240, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 720,
+        "stop_atr": 4.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 4.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("X3 W2 追踪5ATR", {
+        "strategy": "breakout", "breakout_bars": 120, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 720,
+        "stop_atr": 4.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 5.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("X4 W2 市价入场", {
+        "strategy": "breakout", "breakout_bars": 120, "entry_mode": "market",
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 720,
+        "stop_atr": 4.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 4.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("X5 W2 去掉趋势过滤", {
+        "strategy": "breakout", "breakout_bars": 120, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": False, "cooldown_bars_after_sl": 12, "time_stop_bars": 720,
+        "stop_atr": 4.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 4.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("X6 W2 止损5+追踪5", {
+        "strategy": "breakout", "breakout_bars": 120, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 720,
+        "stop_atr": 5.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 5.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
 ]
 
 SUITES = {"15m": VARIANTS, "30m": VARIANTS_1H, "1h": VARIANTS_1H, "4h": VARIANTS_4H}
