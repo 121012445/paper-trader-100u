@@ -123,11 +123,17 @@ def atr_series(bars, n=14):
 def build_arrays(bars, cfg):
     closes = [b["c"] for b in bars]
     tb = int(cfg.get("trend_ema_bars") or 0)
+    roc24 = [None] * len(closes)
+    for i in range(96, len(closes)):  # 96 x 15m = 24h
+        c0 = closes[i - 96]
+        if c0 > 0:
+            roc24[i] = closes[i] / c0 - 1.0
     return {
         "bars": bars,
         "ema_fast": ema_series(closes, cfg["ema_fast"]),
         "ema_slow": ema_series(closes, cfg["ema_slow"]),
         "ema_trend": ema_series(closes, tb) if tb > 0 else None,
+        "roc24": roc24,
         "rsi": rsi_series(closes, cfg["rsi_period"]),
         "atr": atr_series(bars, cfg["atr_period"]),
     }
@@ -212,6 +218,11 @@ def signal_at(arrays, i, cfg):
             up = False
         if b["c"] >= et[i]:
             dn = False
+    min_chg = float(cfg.get("min_abs_change_24h", 0.0) or 0.0)
+    if min_chg > 0:
+        rc = (arrays.get("roc24") or [None] * len(arrays["bars"]))[i]
+        if rc is None or abs(rc) * 100.0 < min_chg:
+            return None
     lo, hi = cfg["rsi_long_range"]
     slo, shi = cfg["rsi_short_range"]
     if up and b["l"] <= ef[i] * 1.002 and b["c"] > ef[i] and b["c"] > b["o"] and lo <= rs[i] <= hi:
@@ -472,6 +483,14 @@ def process_bar(state, cfg, sym, arrays, i, spec, finfo, allow_entry):
             elif pos["side"] == "SHORT" and b["l"] <= pos["entry"] - cfg["breakeven_at_r"] * r0:
                 pos["stop"] = min(pos["stop"], pos["entry"] - lock)
                 pos["be"] = True
+
+        trail_atr = float(cfg.get("trail_atr", 0.0) or 0.0)
+        if trail_atr > 0 and exit_px is None:
+            tr0 = float(cfg.get("trail_start_r", 1.0)) * pos["r_unit"]
+            if pos["side"] == "LONG" and b["c"] >= pos["entry"] + tr0:
+                pos["stop"] = max(pos["stop"], b["c"] - trail_atr * arrays["atr"][i])
+            elif pos["side"] == "SHORT" and b["c"] <= pos["entry"] - tr0:
+                pos["stop"] = min(pos["stop"], b["c"] + trail_atr * arrays["atr"][i])
 
     if pos is None and allow_entry:
         pos = fill_pending(state, cfg, sym, arrays, i, spec)

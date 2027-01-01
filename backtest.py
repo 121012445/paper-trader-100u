@@ -57,6 +57,22 @@ VARIANTS = [
         "entry_mode": "limit", "entry_limit_atr": 0.0, "entry_valid_bars": 2,
         "trend_filter": True, "cooldown_bars_after_sl": 8,
         "stop_atr": 2.0, "tp_atr": 4.0, "breakeven_lock_r": 0.0, "breakeven_at_r": 99.0}),
+    ("H 限价+趋势+冷却+追踪止损2.0ATR", {
+        "entry_mode": "limit", "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 2.5, "tp_atr": 50.0, "breakeven_at_r": 99.0, "trail_atr": 2.0, "trail_start_r": 1.0}),
+    ("I 同H 止损2.0 追踪1.5ATR", {
+        "entry_mode": "limit", "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 2.0, "tp_atr": 50.0, "breakeven_at_r": 99.0, "trail_atr": 1.5, "trail_start_r": 1.0}),
+    ("J 市价+追踪止损 (对照H)", {
+        "entry_mode": "market", "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 2.5, "tp_atr": 50.0, "breakeven_at_r": 99.0, "trail_atr": 2.0, "trail_start_r": 1.0}),
+    ("K G + 只做24h波动≥5%的币", {
+        "entry_mode": "limit", "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 2.0, "tp_atr": 4.0, "breakeven_lock_r": 0.0, "breakeven_at_r": 99.0,
+        "min_abs_change_24h": 5.0}),
 ]
 
 
@@ -233,17 +249,16 @@ def main():
     L.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     for name, cells in results:
         n = sum(c["n"] for c in cells)
-        wins = sum(c["win"] for c in cells)
-        loss = sum(c["loss"] for c in cells)
         gw = sum(max(0.0, c["win"]) for c in cells)
         gl = sum(max(0.0, c["loss"]) for c in cells)
         pf = (gw / gl) if gl > 0 else (999.0 if gw > 0 else 0.0)
         net = sum(c["net"] for c in cells)
         exp = (net / n) if n else 0.0
         avg_r = (sum(c["avg_r"] * c["n"] for c in cells) / n) if n else 0.0
+        wr = (sum(c["wr"] * c["n"] for c in cells) / n) if n else 0.0
         rets = [c["ret"] for c in cells]
         L.append("| %s | %d | %.1f%% | %.2f | %.3f | %.3f | %.2f | %.2f%% | %.2f%% | %.2f%% |" % (
-            name, n, (100.0 * sum(c["wr"] * c["n"] for c in cells) / n) if n else 0.0, net, exp, avg_r, pf,
+            name, n, wr, net, exp, avg_r, pf,
             sum(rets) / len(rets), min(rets), max(c["dd"] for c in cells)))
     L.append("")
     L.append("> 资金费按固定 0.01%/8h 估算; 限价单假设价格穿价即成交 (无需排队), 成交当根 K 线触及止损按先止损算。")
