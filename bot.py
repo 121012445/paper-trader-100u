@@ -36,6 +36,18 @@ GATE_BASE = "https://api.gateio.ws/api/v4"
 TF_MS = 15 * 60 * 1000
 DATA_SOURCE = "Gate.io USDT 永续公共行情 (币安 API 对 GitHub 服务器 451 封锁)"
 
+
+def interval_name(minutes):
+    """Gate candle interval name for a timeframe in minutes (15 -> 15m, 240 -> 4h)."""
+    minutes = int(minutes)
+    if minutes % 60 == 0:
+        h = minutes // 60
+        if h in (1, 2, 4, 6, 8, 12):
+            return "%dh" % h
+        if h == 24:
+            return "1d"
+    return "%dm" % minutes
+
 STABLES = {"USDC", "FDUSD", "TUSD", "BUSD", "USDP", "DAI", "USDE", "PYUSD", "USD1", "XUSD", "EUR", "EURI"}
 EXCLUDE_BASES = {"USDC", "FDUSD", "TUSD", "BUSD", "USDP", "DAI", "USDE", "PYUSD", "XAU", "XAG", "XPT", "XPD",
                  "XNG", "WTI", "BRENT", "COPPER", "SPX500", "NAS100", "DJI", "US30", "UK100", "GER40", "HK50",
@@ -71,8 +83,11 @@ def gate_get(path, params=None, timeout=25):
 
 
 def load_config():
+    global TF_MS
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+        cfg = json.load(f)
+    TF_MS = int(cfg.get("timeframe_minutes", 15)) * 60 * 1000
+    return cfg
 
 
 # --------------------------------------------------------------------------- indicators
@@ -124,8 +139,9 @@ def build_arrays(bars, cfg):
     closes = [b["c"] for b in bars]
     tb = int(cfg.get("trend_ema_bars") or 0)
     roc24 = [None] * len(closes)
-    for i in range(96, len(closes)):  # 96 x 15m = 24h
-        c0 = closes[i - 96]
+    n24 = max(1, int(86400000 / TF_MS))
+    for i in range(n24, len(closes)):
+        c0 = closes[i - n24]
         if c0 > 0:
             roc24[i] = closes[i] / c0 - 1.0
     hh = ll = None
@@ -213,6 +229,13 @@ def account_equity(state):
 # --------------------------------------------------------------------------- strategy
 
 def signal_at(arrays, i, cfg):
+    side = _signal_at(arrays, i, cfg)
+    if side == "SHORT" and cfg.get("long_only"):
+        return None
+    return side
+
+
+def _signal_at(arrays, i, cfg):
     if i < 5:
         return None
     if cfg.get("strategy") == "breakout":
@@ -829,7 +852,7 @@ def tick(state, cfg, now):
     universe = pick_universe(tickers, contracts, cfg)
     print("universe(%d): %s" % (len(universe), ", ".join(universe)))
 
-    interval = "%dm" % cfg["timeframe_minutes"]
+    interval = interval_name(cfg["timeframe_minutes"])
     syms = list(universe)
     for p in state["positions"]:
         if p["symbol"] not in syms:
