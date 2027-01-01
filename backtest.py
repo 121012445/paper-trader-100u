@@ -73,6 +73,26 @@ VARIANTS = [
         "trend_filter": True, "cooldown_bars_after_sl": 8,
         "stop_atr": 2.0, "tp_atr": 4.0, "breakeven_lock_r": 0.0, "breakeven_at_r": 99.0,
         "min_abs_change_24h": 5.0}),
+    ("L 突破40根+追踪2ATR", {
+        "strategy": "breakout", "breakout_bars": 40, "entry_mode": "market",
+        "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 2.5, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 2.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0}),
+    ("M 突破16根+追踪2ATR", {
+        "strategy": "breakout", "breakout_bars": 16, "entry_mode": "market",
+        "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 2.5, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 2.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0}),
+    ("N 突破96根+追踪2ATR", {
+        "strategy": "breakout", "breakout_bars": 96, "entry_mode": "market",
+        "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 2.5, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 2.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0}),
+    ("O 突破40根 固定3R止盈", {
+        "strategy": "breakout", "breakout_bars": 40, "entry_mode": "market",
+        "trend_filter": True, "cooldown_bars_after_sl": 8,
+        "stop_atr": 1.5, "tp_atr": 4.5, "breakeven_at_r": 99.0,
+        "trail_atr": 0.0, "min_abs_change_24h": 0.0}),
 ]
 
 

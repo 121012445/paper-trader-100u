@@ -128,12 +128,23 @@ def build_arrays(bars, cfg):
         c0 = closes[i - 96]
         if c0 > 0:
             roc24[i] = closes[i] / c0 - 1.0
+    hh = ll = None
+    if cfg.get("strategy") == "breakout":
+        n = max(2, int(cfg.get("breakout_bars", 40)))
+        hh = [None] * len(bars)
+        ll = [None] * len(bars)
+        for i in range(n, len(bars)):
+            seg = bars[i - n:i]
+            hh[i] = max(x["h"] for x in seg)
+            ll[i] = min(x["l"] for x in seg)
     return {
         "bars": bars,
         "ema_fast": ema_series(closes, cfg["ema_fast"]),
         "ema_slow": ema_series(closes, cfg["ema_slow"]),
         "ema_trend": ema_series(closes, tb) if tb > 0 else None,
         "roc24": roc24,
+        "hh": hh,
+        "ll": ll,
         "rsi": rsi_series(closes, cfg["rsi_period"]),
         "atr": atr_series(bars, cfg["atr_period"]),
     }
@@ -203,6 +214,20 @@ def account_equity(state):
 
 def signal_at(arrays, i, cfg):
     if i < 5:
+        return None
+    if cfg.get("strategy") == "breakout":
+        hh, ll = arrays.get("hh"), arrays.get("ll")
+        at = arrays["atr"][i]
+        if hh is None or hh[i] is None or at is None or at <= 0:
+            return None
+        b = arrays["bars"][i]
+        et = arrays.get("ema_trend")
+        if cfg.get("trend_filter") and (et is None or et[i] is None):
+            return None
+        if b["c"] > hh[i] and (not cfg.get("trend_filter") or b["c"] > et[i]):
+            return "LONG"
+        if b["c"] < ll[i] and (not cfg.get("trend_filter") or b["c"] < et[i]):
+            return "SHORT"
         return None
     ef, es, rs, at = arrays["ema_fast"], arrays["ema_slow"], arrays["rsi"], arrays["atr"]
     if ef[i] is None or es[i] is None or es[i - 5] is None or rs[i] is None or at[i] is None or at[i] <= 0:
