@@ -1,6 +1,6 @@
 {
  "balance": 100.0,
- "bars_processed": 72,
+ "bars_processed": 84,
  "cooldown": {},
  "deadline": 1798872872966,
  "equity_curve": [
@@ -131,42 +131,55 @@
   [
    1798792142863,
    100.0
+  ],
+  [
+   1798792325982,
+   100.0
   ]
  ],
  "fees_total": 0.0,
  "finished": false,
  "funding_total": 0.0,
  "last_bar": {
-  "BTC_USDT": 1798790400000,
-  "DOGE_USDT": 1798790400000,
-  "ETH_USDT": 1798790400000,
-  "HOME_USDT": 1798790400000,
-  "HYPE_USDT": 1798790400000,
-  "MAGMA_USDT": 1798790400000,
-  "NEAR_USDT": 1798790400000,
-  "PUMP_USDT": 1798790400000,
-  "SOL_USDT": 1798790400000,
-  "SUI_USDT": 1798790400000,
-  "XRP_USDT": 1798790400000,
-  "ZEC_USDT": 1798790400000
+  "BTC_USDT": 1798791300000,
+  "DOGE_USDT": 1798791300000,
+  "ETH_USDT": 1798791300000,
+  "HOME_USDT": 1798791300000,
+  "HYPE_USDT": 1798791300000,
+  "MAGMA_USDT": 1798791300000,
+  "NEAR_USDT": 1798791300000,
+  "PUMP_USDT": 1798791300000,
+  "SOL_USDT": 1798791300000,
+  "SUI_USDT": 1798791300000,
+  "XRP_USDT": 1798791300000,
+  "ZEC_USDT": 1798791300000
  },
  "mark": {
-  "BTC_USDT": 49369.9,
-  "DOGE_USDT": 0.0464,
-  "ETH_USDT": 1599.35,
-  "HOME_USDT": 0.009686,
-  "HYPE_USDT": 70.178,
-  "MAGMA_USDT": 2.81853,
-  "NEAR_USDT": 2.5626,
-  "PUMP_USDT": 0.003597,
-  "SOL_USDT": 60.1,
-  "SUI_USDT": 0.5543,
-  "XRP_USDT": 0.7433,
-  "ZEC_USDT": 1023.18
+  "BTC_USDT": 49382.4,
+  "DOGE_USDT": 0.04638,
+  "ETH_USDT": 1601.75,
+  "HOME_USDT": 0.009533,
+  "HYPE_USDT": 70.323,
+  "MAGMA_USDT": 2.94553,
+  "NEAR_USDT": 2.5833,
+  "PUMP_USDT": 0.003599,
+  "SOL_USDT": 60.18,
+  "SUI_USDT": 0.5541,
+  "XRP_USDT": 0.743,
+  "ZEC_USDT": 1024.01
  },
  "max_dd_pct": 0.0,
  "peak_equity": 100.0,
- "pending": [],
+ "pending": [
+  {
+   "atr": 0.00035525105439730145,
+   "expire_at": 1798793100000,
+   "limit": 0.009533,
+   "placed_at": 1798791300000,
+   "side": "SHORT",
+   "symbol": "HOME_USDT"
+  }
+ ],
  "positions": [],
  "price_hist": {},
  "risk": {
