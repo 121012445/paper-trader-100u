@@ -83,10 +83,15 @@ def gate_get(path, params=None, timeout=25):
 
 
 def load_config():
-    global TF_MS
+    global TF_MS, STATE_PATH, TRADES_PATH, EQUITY_PATH
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
         cfg = json.load(f)
     TF_MS = int(cfg.get("timeframe_minutes", 15)) * 60 * 1000
+    name = os.path.basename(cfg.get("state_file") or "state.json")
+    stem = os.path.splitext(name)[0]
+    STATE_PATH = os.path.join(STATE_DIR, name)
+    TRADES_PATH = os.path.join(STATE_DIR, stem + "_trades.csv")
+    EQUITY_PATH = os.path.join(STATE_DIR, stem + "_equity.csv")
     return cfg
 
 

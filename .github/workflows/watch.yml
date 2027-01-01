@@ -8,6 +8,9 @@ on:
       - "config.json"
       - ".github/workflows/watch.yml"
   workflow_dispatch:
+  schedule:
+    # daily nudge: keeps a new 28h chain queued so a multi-day paper run never stops between chains
+    - cron: "0 0 * * *"
 
 permissions:
   contents: write
