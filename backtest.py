@@ -159,6 +159,47 @@ VARIANTS_1H = [
         "trail_atr": 0.0, "min_abs_change_24h": 0.0, "long_only": False}),
 ]
 
+# 4h suites: classic turtle-style trend following over years of history
+VARIANTS_4H = [
+    ("W1 4h突破60根+止损3ATR+追踪3ATR", {
+        "strategy": "breakout", "breakout_bars": 60, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 180,
+        "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("W2 4h突破120根+止损4+追踪4", {
+        "strategy": "breakout", "breakout_bars": 120, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 180,
+        "stop_atr": 4.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 4.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("W3 4h突破30根+止损3+追踪3", {
+        "strategy": "breakout", "breakout_bars": 30, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 180,
+        "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("W4 W1 市价入场", {
+        "strategy": "breakout", "breakout_bars": 60, "entry_mode": "market",
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 180,
+        "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+    ("W5 W1 只做多", {
+        "strategy": "breakout", "breakout_bars": 60, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": True, "cooldown_bars_after_sl": 12, "time_stop_bars": 180,
+        "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": True}),
+    ("W6 W1 去掉趋势过滤", {
+        "strategy": "breakout", "breakout_bars": 60, "entry_mode": "limit",
+        "entry_limit_atr": 0.0, "entry_valid_bars": 2,
+        "trend_filter": False, "cooldown_bars_after_sl": 12, "time_stop_bars": 180,
+        "stop_atr": 3.0, "tp_atr": 50.0, "breakeven_at_r": 99.0,
+        "trail_atr": 3.0, "trail_start_r": 1.0, "min_abs_change_24h": 0.0, "long_only": False}),
+]
+
+SUITES = {"15m": VARIANTS, "30m": VARIANTS_1H, "1h": VARIANTS_1H, "4h": VARIANTS_4H}
+
 
 def day(ms):
     return datetime.fromtimestamp(ms / 1000.0, tz=timezone.utc).strftime("%Y-%m-%d")
@@ -271,7 +312,7 @@ def main():
     TF_MS = TF_MAP[args.tf]
     bot.TF_MS = TF_MS
     warmup_days = int(WARMUP_BARS * TF_MS / DAY_MS) + 2
-    variants = VARIANTS if args.tf == "15m" else VARIANTS_1H
+    variants = SUITES.get(args.tf, VARIANTS)
 
     now_s = int(time.time())
     now_ms = now_s * 1000
