@@ -122,10 +122,12 @@ def atr_series(bars, n=14):
 
 def build_arrays(bars, cfg):
     closes = [b["c"] for b in bars]
+    tb = int(cfg.get("trend_ema_bars") or 0)
     return {
         "bars": bars,
         "ema_fast": ema_series(closes, cfg["ema_fast"]),
         "ema_slow": ema_series(closes, cfg["ema_slow"]),
+        "ema_trend": ema_series(closes, tb) if tb > 0 else None,
         "rsi": rsi_series(closes, cfg["rsi_period"]),
         "atr": atr_series(bars, cfg["atr_period"]),
     }
@@ -153,6 +155,8 @@ def new_state(cfg, t):
         "risk": {"consecutive_losses": 0, "pause_until": 0, "day": "", "day_start_equity": float(cfg["starting_equity"]),
                  "day_halted": False, "halt_reason": "", "events": []},
         "price_hist": {},
+        "pending": [],
+        "cooldown": {},
     }
 
 
@@ -169,6 +173,8 @@ def save_state(state):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=1, sort_keys=True)
     os.replace(tmp, STATE_PATH)
+    write_trades_csv(state)
+    write_equity_csv(state)
 
 
 def unrealized(p, mark):
@@ -198,6 +204,14 @@ def signal_at(arrays, i, cfg):
     b = arrays["bars"][i]
     up = ef[i] > es[i] and es[i] > es[i - 5]
     dn = ef[i] < es[i] and es[i] < es[i - 5]
+    if cfg.get("trend_filter"):
+        et = arrays.get("ema_trend")
+        if et is None or et[i] is None:
+            return None
+        if b["c"] <= et[i]:
+            up = False
+        if b["c"] >= et[i]:
+            dn = False
     lo, hi = cfg["rsi_long_range"]
     slo, shi = cfg["rsi_short_range"]
     if up and b["l"] <= ef[i] * 1.002 and b["c"] > ef[i] and b["c"] > b["o"] and lo <= rs[i] <= hi:
@@ -207,7 +221,7 @@ def signal_at(arrays, i, cfg):
     return None
 
 
-def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, spec):
+def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, spec, entry_px=None, slip=None, fee_rate=None):
     rk = state.get("risk") or {}
     if rk.get("day_halted"):
         return None
@@ -220,8 +234,12 @@ def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, spec):
     stop_dist = cfg["stop_atr"] * atr_val
     if stop_dist <= 0 or close_px <= 0:
         return None
-    slip = cfg["slippage_rate"]
-    entry = close_px * (1.0 + slip) if side == "LONG" else close_px * (1.0 - slip)
+    if entry_px is not None:
+        entry = entry_px
+    else:
+        if slip is None:
+            slip = cfg["slippage_rate"]
+        entry = close_px * (1.0 + slip) if side == "LONG" else close_px * (1.0 - slip)
     tick = spec.get("tick") or 0.0
     if tick > 0:
         entry = round(entry / tick) * tick
@@ -248,7 +266,9 @@ def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, spec):
     if tick > 0:
         stop = round(stop / tick) * tick
         tp = round(tp / tick) * tick
-    fee_rate = spec.get("taker_fee") or cfg["fee_rate"]
+    taker = spec.get("taker_fee") or cfg["fee_rate"]
+    if fee_rate is None:
+        fee_rate = taker
     entry_fee = notional * fee_rate
     state["balance"] -= entry_fee
     state["fees_total"] += entry_fee
@@ -256,7 +276,7 @@ def open_position(state, cfg, sym, side, close_px, atr_val, bar_t, spec):
         "symbol": sym, "side": side, "qty": qty, "contracts": contracts, "entry": entry,
         "stop": stop, "tp": tp, "r_unit": stop_dist, "margin": notional / cfg["leverage"],
         "notional": notional, "opened_at": bar_t, "bars": 0, "be": False, "funding": 0.0,
-        "entry_fee": entry_fee, "fee_rate": fee_rate, "last": close_px,
+        "entry_fee": entry_fee, "fee_rate": fee_rate, "exit_fee_rate": taker, "last": close_px,
     }
     state["positions"].append(pos)
     return pos
@@ -271,7 +291,10 @@ def close_position(state, cfg, pos, px, reason, close_ms, slip=None):
     else:
         exit_px = px * (1.0 + slip)
         gross = (pos["entry"] - exit_px) * pos["qty"]
-    exit_fee = pos["qty"] * exit_px * (pos.get("fee_rate") or cfg["fee_rate"])
+    exit_rate = pos.get("exit_fee_rate")
+    if exit_rate is None:
+        exit_rate = pos.get("fee_rate") or cfg["fee_rate"]
+    exit_fee = pos["qty"] * exit_px * exit_rate
     fees = pos["entry_fee"] + exit_fee
     net = gross - fees - pos["funding"]
     state["balance"] += gross - exit_fee - pos["funding"]
@@ -300,7 +323,10 @@ def close_position(state, cfg, pos, px, reason, close_ms, slip=None):
         add_event(state, "连续亏损 %d 笔，暂停开新仓 %.1f 小时" % (max_losses, pause_h), close_ms)
     if reason == "EMERG":
         add_event(state, "%s %s 触发1分钟急跌紧急平仓" % (pos["symbol"], pos["side"]), close_ms)
-    append_trade_csv(trade)
+    cool_bars = int(cfg.get("cooldown_bars_after_sl", 0) or 0)
+    if cool_bars > 0 and reason in ("SL", "EMERG"):
+        state.setdefault("cooldown", {})[pos["symbol"]] = close_ms + cool_bars * TF_MS
+    write_trades_csv(state)
     return trade
 
 
@@ -328,28 +354,27 @@ def update_day_risk(state, cfg, now):
     return risk
 
 
-def append_trade_csv(trade):
+def write_trades_csv(state):
+    """Rewrite the whole trade log from state, so git rebases can never leave conflict markers."""
     if not PERSIST:
         return
     os.makedirs(STATE_DIR, exist_ok=True)
-    exists = os.path.exists(TRADES_PATH)
-    with open(TRADES_PATH, "a", encoding="utf-8", newline="") as f:
+    with open(TRADES_PATH, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=TRADE_FIELDS)
-        if not exists:
-            w.writeheader()
-        w.writerow(trade)
+        w.writeheader()
+        for t in state.get("trades") or []:
+            w.writerow({k: t.get(k, "") for k in TRADE_FIELDS})
 
 
-def append_equity_csv(t, equity):
+def write_equity_csv(state):
     if not PERSIST:
         return
     os.makedirs(STATE_DIR, exist_ok=True)
-    exists = os.path.exists(EQUITY_PATH)
-    with open(EQUITY_PATH, "a", encoding="utf-8", newline="") as f:
+    with open(EQUITY_PATH, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
-        if not exists:
-            w.writerow(["utc", "equity"])
-        w.writerow([utc(t), "%.6f" % equity])
+        w.writerow(["utc", "equity"])
+        for row in state.get("equity_curve") or []:
+            w.writerow([utc(row[0]), "%.6f" % float(row[1])])
 
 
 # --------------------------------------------------------------------------- bar processing
@@ -363,6 +388,50 @@ def funding_cost(pos, bar_open_ms, bar_close_ms, finfo, price):
     if bar_open_ms < ft <= bar_close_ms:
         return pos["qty"] * price * finfo.get("rate", 0.0) * (1.0 if pos["side"] == "LONG" else -1.0)
     return 0.0
+
+
+def place_pending(state, cfg, sym, side, close_px, atr_val, bar_t, spec):
+    """Queue a resting limit order a little inside the signal bar close (maker entry)."""
+    pend = state.setdefault("pending", [])
+    if any(o["symbol"] == sym for o in pend):
+        return None
+    off = float(cfg.get("entry_limit_atr", 0.0)) * atr_val
+    limit = close_px - off if side == "LONG" else close_px + off
+    tick = spec.get("tick") or 0.0
+    if tick > 0:
+        limit = round(limit / tick) * tick
+    if limit <= 0:
+        return None
+    valid = max(1, int(cfg.get("entry_valid_bars", 2)))
+    o = {"symbol": sym, "side": side, "limit": limit, "atr": atr_val, "placed_at": bar_t,
+         "expire_at": bar_t + valid * TF_MS}
+    pend.append(o)
+    return o
+
+
+def fill_pending(state, cfg, sym, arrays, i, spec):
+    """Fill a pending limit order if this bar trades through its price; cancel it once expired."""
+    pend = state.get("pending") or []
+    o = next((x for x in pend if x["symbol"] == sym), None)
+    if o is None:
+        return None
+    b = arrays["bars"][i]
+    if b["t"] > o["expire_at"]:
+        pend.remove(o)
+        return None
+    touched = (b["l"] < o["limit"]) if o["side"] == "LONG" else (b["h"] > o["limit"])
+    if not touched:
+        return None
+    pend.remove(o)
+    if (state.get("risk") or {}).get("day_halted"):
+        return None
+    if len(state["positions"]) >= cfg["max_positions"]:
+        return None
+    maker = spec.get("maker_fee")
+    if maker is None:
+        maker = float(cfg.get("maker_fee_rate", 0.0002))
+    return open_position(state, cfg, sym, o["side"], b["c"], o["atr"], b["t"], spec,
+                         entry_px=o["limit"], slip=0.0, fee_rate=maker)
 
 
 def process_bar(state, cfg, sym, arrays, i, spec, finfo, allow_entry):
@@ -396,17 +465,30 @@ def process_bar(state, cfg, sym, arrays, i, spec, finfo, allow_entry):
             pos = None
         elif not pos["be"]:
             r0 = pos["r_unit"]
+            lock = float(cfg.get("breakeven_lock_r", 0.0)) * r0
             if pos["side"] == "LONG" and b["h"] >= pos["entry"] + cfg["breakeven_at_r"] * r0:
-                pos["stop"] = max(pos["stop"], pos["entry"])
+                pos["stop"] = max(pos["stop"], pos["entry"] + lock)
                 pos["be"] = True
             elif pos["side"] == "SHORT" and b["l"] <= pos["entry"] - cfg["breakeven_at_r"] * r0:
-                pos["stop"] = min(pos["stop"], pos["entry"])
+                pos["stop"] = min(pos["stop"], pos["entry"] - lock)
                 pos["be"] = True
 
-    if pos is None and allow_entry and len(state["positions"]) < cfg["max_positions"]:
+    if pos is None and allow_entry:
+        pos = fill_pending(state, cfg, sym, arrays, i, spec)
+        if pos is not None:
+            # a resting limit filled inside this same bar; be conservative and allow the stop first
+            if (pos["side"] == "LONG" and b["l"] <= pos["stop"]) or (pos["side"] == "SHORT" and b["h"] >= pos["stop"]):
+                close_position(state, cfg, pos, pos["stop"], "SL", b["t"] + TF_MS)
+                pos = None
+
+    n_slots = len(state["positions"]) + len(state.get("pending") or [])
+    if pos is None and allow_entry and n_slots < cfg["max_positions"] and (state.get("cooldown") or {}).get(sym, 0) <= b["t"]:
         side = signal_at(arrays, i, cfg)
         if side is not None:
-            open_position(state, cfg, sym, side, b["c"], arrays["atr"][i], b["t"], spec)
+            if cfg.get("entry_mode") == "limit":
+                place_pending(state, cfg, sym, side, b["c"], arrays["atr"][i], b["t"], spec)
+            else:
+                open_position(state, cfg, sym, side, b["c"], arrays["atr"][i], b["t"], spec)
 
 
 def process_symbol(state, cfg, sym, bars, spec, finfo):
@@ -432,8 +514,8 @@ def process_symbol(state, cfg, sym, bars, spec, finfo):
 def selftest():
     global PERSIST
     PERSIST = False
-    cfg = load_config()
-    tf = 15 * 60 * 1000
+    base = load_config()
+    tf = TF_MS
     rnd = random.Random(7)
     bars = []
     px = 100.0
@@ -446,20 +528,26 @@ def selftest():
         l = min(o, c) * (1.0 - rnd.uniform(0.001, 0.004))
         bars.append({"t": t0 + i * tf, "o": o, "h": h, "l": l, "c": c, "v": 1.0})
         px = c
-    state = new_state(cfg, t0)
-    state["last_bar"]["TEST_USDT"] = bars[0]["t"]
-    spec = {"mult": 0.001, "tick": 0.0001, "min_size": 1, "max_size": 1000000}
+    spec = {"mult": 0.001, "tick": 0.0001, "min_size": 1, "max_size": 1000000,
+            "taker_fee": 0.00075, "maker_fee": -0.0001}
     finfo = {"rate": 0.0001, "interval_ms": 8 * 3600 * 1000, "next_apply_ms": t0 + 8 * 3600 * 1000}
-    arrays = build_arrays(bars, cfg)
-    for i in range(1, len(bars)):
-        process_bar(state, cfg, "TEST_USDT", arrays, i, spec, finfo, True)
-    eq = account_equity(state)
-    chk = state["balance"] + sum(unrealized(p, p["last"]) for p in state["positions"])
-    assert abs(eq - chk) < 1e-9, "equity identity broken"
-    assert state["bars_processed"] == len(bars) - 1
+    for mode in ("market", "limit"):
+        cfg = dict(base)
+        cfg["entry_mode"] = mode
+        state = new_state(cfg, t0)
+        state["last_bar"]["TEST_USDT"] = bars[0]["t"]
+        arrays = build_arrays(bars, cfg)
+        for i in range(1, len(bars)):
+            process_bar(state, cfg, "TEST_USDT", arrays, i, spec, finfo, True)
+        eq = account_equity(state)
+        chk = state["balance"] + sum(unrealized(p, p["last"]) for p in state["positions"])
+        assert abs(eq - chk) < 1e-9, "equity identity broken"
+        assert state["bars_processed"] == len(bars) - 1
+        assert all(p["symbol"] == "TEST_USDT" for p in state["positions"])
+        print("selftest ok (%s): trades=%d open=%d pending=%d balance=%.4f equity=%.4f" % (
+            mode, len(state["trades"]), len(state["positions"]), len(state.get("pending") or []),
+            state["balance"], eq))
     PERSIST = True
-    print("selftest ok: trades=%d open=%d balance=%.4f equity=%.4f" % (
-        len(state["trades"]), len(state["positions"]), state["balance"], eq))
 
 
 
@@ -486,6 +574,7 @@ def contract_spec(ci):
         "max_size": float(ci.get("order_size_max") or 1e12),
         "leverage_max": float(ci.get("leverage_max") or 10),
         "taker_fee": float(ci.get("taker_fee_rate") or 0.0) or 0.0,
+        "maker_fee": float(ci.get("maker_fee_rate") or 0.0) if ci.get("maker_fee_rate") not in (None, "") else None,
     }
 
 
@@ -570,6 +659,12 @@ def write_report(state, cfg):
     L.append("- 行情: %s, %dm K线, 仅模拟成交 (无真实下单)" % (state.get("source") or DATA_SOURCE, cfg["timeframe_minutes"]))
     L.append("- 参数: %sx 杠杆, 单笔风险 %.1f%% 权益, 单笔保证金上限 %.0f USDT, 单笔名义上限 %.0f USDT, 最多同时 %d 笔" % (
         cfg["leverage"], cfg["risk_per_trade_pct"], cfg["max_margin_per_trade"], cfg["max_notional_per_trade"], cfg["max_positions"]))
+    L.append("- 策略: 回踩 EMA%d → EMA%d 顺势; 止损 %.2f ATR / 止盈 %.2f ATR; 入场 %s; 趋势过滤 %s; 止损后冷却 %d 根K线" % (
+        cfg["ema_fast"], cfg["ema_slow"], cfg["stop_atr"], cfg["tp_atr"],
+        ("限价回踩(偏 %.2f ATR, 挂 %d 根K线)" % (float(cfg.get("entry_limit_atr", 0.0)), int(cfg.get("entry_valid_bars", 2))))
+        if cfg.get("entry_mode") == "limit" else "市价",
+        ("EMA%d" % int(cfg.get("trend_ema_bars") or 0)) if cfg.get("trend_filter") else "关",
+        int(cfg.get("cooldown_bars_after_sl", 0))))
     L.append("")
     L.append("## 账户")
     L.append("")
@@ -616,6 +711,15 @@ def write_report(state, cfg):
     else:
         L.append("无")
     L.append("")
+    pend = state.get("pending") or []
+    if pend:
+        L.append("## 待成交限价挂单")
+        L.append("")
+        L.append("| 币种 | 方向 | 限价 | ATR | 失效(UTC) |")
+        L.append("|---|---|---:|---:|---|")
+        for o in pend:
+            L.append("| %s | %s | %s | %s | %s |" % (o["symbol"], o["side"], f2(o["limit"], 6), f2(o["atr"], 6), utc(o["expire_at"])))
+        L.append("")
     L.append("## 已平仓交易")
     L.append("")
     if trades:
@@ -640,9 +744,9 @@ def write_report(state, cfg):
     L.append("| Profit factor | %s |" % f2(pf))
     L.append("| 期望值/笔 | %s USDT |" % f2((realized / len(trades)) if trades else 0.0))
     L.append("")
-    L.append("> 成本: 手续费按合约实际 taker 费率 (约 0.075%%/边, 取不到时用 %.2f%%), 滑点 %.2f%%/边, 资金费按合约当前费率在其结算时点 (4h/8h) 计入。" % (
-        cfg["fee_rate"] * 100.0, cfg["slippage_rate"] * 100.0))
-    L.append("> 同一根K线同时触及止损和止盈时按先止损处理 (保守)。这不是投资建议。")
+    L.append("> 成本: 手续费按合约实际费率 (市价入场/出场按 taker 约 0.075%%, 限价挂单成交按 maker 约 -0.01%% 返佣), 市价滑点 %.2f%%/边, 资金费按合约当前费率在其结算时点 (4h/8h) 计入。" % (
+        cfg["slippage_rate"] * 100.0))
+    L.append("> 同一根K线同时触及止损和止盈时按先止损处理 (保守); 限价单当根成交后若同根K线触及止损也按止损算。这不是投资建议。")
     with open(REPORT_PATH, "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
 
@@ -680,6 +784,7 @@ def tick(state, cfg, now):
         for pos in list(state["positions"]):
             mark = state["mark"].get(pos["symbol"], pos.get("last", pos["entry"]))
             close_position(state, cfg, pos, mark, "FINAL", now)
+        state["pending"] = []
         state["finished"] = True
         print("deadline reached: all positions closed, run finished")
 
@@ -695,10 +800,10 @@ def tick(state, cfg, now):
     if len(state["equity_curve"]) > 4000:
         state["equity_curve"] = state["equity_curve"][-4000:]
 
-    append_equity_csv(now, eq)
     save_state(state)
     write_report(state, cfg)
-    print("tick %s UTC: equity=%.4f trades=%d open=%d" % (utc(now), eq, len(state["trades"]), len(state["positions"])))
+    print("tick %s UTC: equity=%.4f trades=%d open=%d pending=%d" % (
+        utc(now), eq, len(state["trades"]), len(state["positions"]), len(state.get("pending") or [])))
     return state
 
 
