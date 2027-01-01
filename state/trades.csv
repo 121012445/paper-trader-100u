@@ -1,2 +1,3 @@
 symbol,side,qty,entry,exit,opened_utc,closed_utc,bars,reason,gross,fees,funding,net,r_multiple
 SOL_USDT,LONG,1.0,60.37,60.71594809,2027-01-01 09:30,2027-01-01 11:30,6,SL,0.345948,0.0395,0.0,0.306448,0.9341
+ETH_USDT,LONG,0.06,1608.23,1611.84804099,2027-01-01 09:30,2027-01-01 12:20,10,SL,0.217082,0.062884,0.0,0.154199,0.361
