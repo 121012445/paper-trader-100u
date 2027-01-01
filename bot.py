@@ -721,12 +721,16 @@ def write_report(state, cfg):
     L.append("- 行情: %s, %dm K线, 仅模拟成交 (无真实下单)" % (state.get("source") or DATA_SOURCE, cfg["timeframe_minutes"]))
     L.append("- 参数: %sx 杠杆, 单笔风险 %.1f%% 权益, 单笔保证金上限 %.0f USDT, 单笔名义上限 %.0f USDT, 最多同时 %d 笔" % (
         cfg["leverage"], cfg["risk_per_trade_pct"], cfg["max_margin_per_trade"], cfg["max_notional_per_trade"], cfg["max_positions"]))
-    L.append("- 策略: 回踩 EMA%d → EMA%d 顺势; 止损 %.2f ATR / 止盈 %.2f ATR; 入场 %s; 趋势过滤 %s; 止损后冷却 %d 根K线" % (
-        cfg["ema_fast"], cfg["ema_slow"], cfg["stop_atr"], cfg["tp_atr"],
+    L.append("- 策略: %s; 止损 %.2f ATR / 止盈 %.2f ATR; 入场 %s; 趋势过滤 %s; 止损后冷却 %d 根K线%s" % (
+        ("突破前 %d 根K线高/低点" % int(cfg.get("breakout_bars", 40))) if cfg.get("strategy") == "breakout"
+        else ("回踩 EMA%d → EMA%d 顺势" % (cfg["ema_fast"], cfg["ema_slow"])),
+        cfg["stop_atr"], cfg["tp_atr"],
         ("限价回踩(偏 %.2f ATR, 挂 %d 根K线)" % (float(cfg.get("entry_limit_atr", 0.0)), int(cfg.get("entry_valid_bars", 2))))
         if cfg.get("entry_mode") == "limit" else "市价",
         ("EMA%d" % int(cfg.get("trend_ema_bars") or 0)) if cfg.get("trend_filter") else "关",
-        int(cfg.get("cooldown_bars_after_sl", 0))))
+        int(cfg.get("cooldown_bars_after_sl", 0)),
+        ("; 追踪止损 %.2f ATR (盈利 %.1fR 后启动)" % (float(cfg.get("trail_atr", 0.0)), float(cfg.get("trail_start_r", 1.0))))
+        if float(cfg.get("trail_atr", 0.0) or 0.0) > 0 else ""))
     L.append("")
     L.append("## 账户")
     L.append("")
