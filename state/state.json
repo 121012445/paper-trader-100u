@@ -1,6 +1,6 @@
 {
- "balance": 100.0,
- "bars_processed": 11,
+ "balance": 100.00983584,
+ "bars_processed": 22,
  "cooldown": {},
  "deadline": 1798933401043,
  "equity_curve": [
@@ -27,56 +27,72 @@
   [
    1798847919163,
    100.0
+  ],
+  [
+   1798848102890,
+   100.243636
   ]
  ],
- "fees_total": 0.0,
+ "fees_total": -0.00983584,
  "finished": false,
  "funding_total": 0.0,
  "last_bar": {
-  "BTC_USDT": 1798846200000,
-  "DOGE_USDT": 1798846200000,
-  "ETH_USDT": 1798846200000,
-  "HYPE_USDT": 1798846200000,
-  "MAGMA_USDT": 1798846200000,
-  "NEAR_USDT": 1798846200000,
-  "PUMP_USDT": 1798846200000,
-  "SOL_USDT": 1798846200000,
-  "SUI_USDT": 1798846200000,
-  "XRP_USDT": 1798846200000,
-  "ZEC_USDT": 1798846200000
+  "BTC_USDT": 1798847100000,
+  "DOGE_USDT": 1798847100000,
+  "ETH_USDT": 1798847100000,
+  "HYPE_USDT": 1798847100000,
+  "MAGMA_USDT": 1798847100000,
+  "NEAR_USDT": 1798847100000,
+  "PUMP_USDT": 1798847100000,
+  "SOL_USDT": 1798847100000,
+  "SUI_USDT": 1798847100000,
+  "XRP_USDT": 1798847100000,
+  "ZEC_USDT": 1798847100000
  },
  "mark": {
-  "BTC_USDT": 47313.7,
-  "DOGE_USDT": 0.04386,
-  "ETH_USDT": 1549.8,
-  "HYPE_USDT": 70.256,
-  "MAGMA_USDT": 3.58726,
-  "NEAR_USDT": 2.5943,
-  "PUMP_USDT": 0.003551,
-  "SOL_USDT": 58.57,
-  "SUI_USDT": 0.5379,
-  "XRP_USDT": 0.7287,
-  "ZEC_USDT": 996.9
+  "BTC_USDT": 47358.5,
+  "DOGE_USDT": 0.04397,
+  "ETH_USDT": 1549.5,
+  "HYPE_USDT": 70.089,
+  "MAGMA_USDT": 3.50986,
+  "NEAR_USDT": 2.588,
+  "PUMP_USDT": 0.003525,
+  "SOL_USDT": 58.59,
+  "SUI_USDT": 0.539,
+  "XRP_USDT": 0.7294,
+  "ZEC_USDT": 994.17
  },
  "max_dd_pct": 0.0,
- "peak_equity": 100.0,
- "pending": [
+ "peak_equity": 100.24363584,
+ "pending": [],
+ "positions": [
   {
-   "atr": 0.521403298788281,
-   "expire_at": 1798848000000,
-   "limit": 70.256,
-   "placed_at": 1798846200000,
+   "bars": 0,
+   "be": false,
+   "contracts": 14,
+   "entry": 70.256,
+   "entry_fee": -0.00983584,
+   "exit_fee_rate": 0.00075,
+   "fee_rate": -0.0001,
+   "funding": 0.0,
+   "last": 70.089,
+   "margin": 19.671680000000002,
+   "notional": 98.3584,
+   "opened_at": 1798847100000,
+   "qty": 1.4000000000000001,
+   "r_unit": 1.3035082469707024,
    "side": "SHORT",
-   "symbol": "HYPE_USDT"
+   "stop": 71.56,
+   "symbol": "HYPE_USDT",
+   "tp": 44.186
   }
  ],
- "positions": [],
  "price_hist": {},
  "risk": {
   "consecutive_losses": 0,
-  "day": "2027-01-01",
+  "day": "2027-01-02",
   "day_halted": false,
-  "day_start_equity": 100.0,
+  "day_start_equity": 100.24363584,
   "events": [],
   "halt_reason": "",
   "pause_until": 0
