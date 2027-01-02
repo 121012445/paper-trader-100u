@@ -1,6 +1,6 @@
 {
  "balance": 100.0,
- "bars_processed": 0,
+ "bars_processed": 11,
  "cooldown": {},
  "deadline": 1798953575226,
  "equity_curve": [
@@ -19,40 +19,69 @@
   [
    1798867724145,
    100.0
+  ],
+  [
+   1798867907607,
+   100.0
   ]
  ],
  "fees_total": 0.0,
  "finished": false,
  "funding_total": 0.0,
  "last_bar": {
-  "BTC_USDT": 1798866000000,
-  "DOGE_USDT": 1798866000000,
-  "ETH_USDT": 1798866000000,
-  "HYPE_USDT": 1798866000000,
-  "MAGMA_USDT": 1798866000000,
-  "NEAR_USDT": 1798866000000,
-  "PUMP_USDT": 1798866000000,
-  "SOL_USDT": 1798866000000,
-  "SUI_USDT": 1798866000000,
-  "XRP_USDT": 1798866000000,
-  "ZEC_USDT": 1798866000000
+  "BTC_USDT": 1798866900000,
+  "DOGE_USDT": 1798866900000,
+  "ETH_USDT": 1798866900000,
+  "HYPE_USDT": 1798866900000,
+  "MAGMA_USDT": 1798866900000,
+  "NEAR_USDT": 1798866900000,
+  "PUMP_USDT": 1798866900000,
+  "SOL_USDT": 1798866900000,
+  "SUI_USDT": 1798866900000,
+  "XRP_USDT": 1798866900000,
+  "ZEC_USDT": 1798866900000
  },
  "mark": {
-  "BTC_USDT": 47026.2,
-  "DOGE_USDT": 0.0438,
-  "ETH_USDT": 1532.8,
-  "HYPE_USDT": 68.341,
-  "MAGMA_USDT": 3.42524,
-  "NEAR_USDT": 2.5128,
-  "PUMP_USDT": 0.003535,
-  "SOL_USDT": 57.64,
-  "SUI_USDT": 0.525,
-  "XRP_USDT": 0.7206,
-  "ZEC_USDT": 932.64
+  "BTC_USDT": 46846.8,
+  "DOGE_USDT": 0.04358,
+  "ETH_USDT": 1521.65,
+  "HYPE_USDT": 68.199,
+  "MAGMA_USDT": 3.44685,
+  "NEAR_USDT": 2.4833,
+  "PUMP_USDT": 0.003541,
+  "SOL_USDT": 57.28,
+  "SUI_USDT": 0.5203,
+  "XRP_USDT": 0.7176,
+  "ZEC_USDT": 917.98
  },
  "max_dd_pct": 0.0,
  "peak_equity": 100.0,
- "pending": [],
+ "pending": [
+  {
+   "atr": 8.292349139342305,
+   "expire_at": 1798868700000,
+   "limit": 1521.65,
+   "placed_at": 1798866900000,
+   "side": "SHORT",
+   "symbol": "ETH_USDT"
+  },
+  {
+   "atr": 11.789688730287084,
+   "expire_at": 1798868700000,
+   "limit": 917.98,
+   "placed_at": 1798866900000,
+   "side": "SHORT",
+   "symbol": "ZEC_USDT"
+  },
+  {
+   "atr": 0.028103087736562695,
+   "expire_at": 1798868700000,
+   "limit": 2.4833000000000003,
+   "placed_at": 1798866900000,
+   "side": "SHORT",
+   "symbol": "NEAR_USDT"
+  }
+ ],
  "positions": [],
  "price_hist": {},
  "risk": {
