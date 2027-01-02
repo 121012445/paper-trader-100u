@@ -1,2 +1,1 @@
 symbol,side,qty,entry,exit,opened_utc,closed_utc,bars,reason,gross,fees,funding,net,r_multiple
-HYPE_USDT,SHORT,1.4,70.256,69.75539386,2027-01-01 23:45,2027-01-02 01:15,5,SL,0.700849,0.063407,0.0,0.637441,0.384
