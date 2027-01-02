@@ -1,1 +1,2 @@
 symbol,side,qty,entry,exit,opened_utc,closed_utc,bars,reason,gross,fees,funding,net,r_multiple
+ZEC_USDT,SHORT,0.06,917.98,904.910946,2027-01-02 05:30,2027-01-02 09:02,13,SL,0.784143,0.035213,-0.005316,0.754246,0.4434
