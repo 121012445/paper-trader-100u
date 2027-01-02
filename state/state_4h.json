@@ -1,0 +1,66 @@
+{
+ "balance": 100.0,
+ "bars_processed": 0,
+ "cooldown": {},
+ "deadline": 1799319371512,
+ "equity_curve": [
+  [
+   1798887371512,
+   100.0
+  ],
+  [
+   1798887561298,
+   100.0
+  ]
+ ],
+ "fees_total": 0.0,
+ "finished": false,
+ "funding_total": 0.0,
+ "last_bar": {
+  "BTC_USDT": 1798862400000,
+  "DOGE_USDT": 1798862400000,
+  "ETH_USDT": 1798862400000,
+  "HYPE_USDT": 1798862400000,
+  "LINK_USDT": 1798862400000,
+  "MAGMA_USDT": 1798862400000,
+  "NEAR_USDT": 1798862400000,
+  "PUMP_USDT": 1798862400000,
+  "SOL_USDT": 1798862400000,
+  "SUI_USDT": 1798862400000,
+  "UNI_USDT": 1798862400000,
+  "XRP_USDT": 1798862400000,
+  "ZEC_USDT": 1798862400000
+ },
+ "mark": {
+  "BTC_USDT": 46770.0,
+  "DOGE_USDT": 0.04353,
+  "ETH_USDT": 1521.91,
+  "HYPE_USDT": 67.758,
+  "LINK_USDT": 7.044,
+  "MAGMA_USDT": 3.40198,
+  "NEAR_USDT": 2.4523,
+  "PUMP_USDT": 0.003502,
+  "SOL_USDT": 57.23,
+  "SUI_USDT": 0.5168,
+  "UNI_USDT": 4.454,
+  "XRP_USDT": 0.7152,
+  "ZEC_USDT": 885.98
+ },
+ "max_dd_pct": 0.0,
+ "peak_equity": 100.0,
+ "pending": [],
+ "positions": [],
+ "price_hist": {},
+ "risk": {
+  "consecutive_losses": 0,
+  "day": "2027-01-02",
+  "day_halted": false,
+  "day_start_equity": 100.0,
+  "events": [],
+  "halt_reason": "",
+  "pause_until": 0
+ },
+ "source": "Gate.io USDT 永续公共行情 (币安 API 对 GitHub 服务器 451 封锁)",
+ "started_at": 1798887371512,
+ "trades": []
+}
